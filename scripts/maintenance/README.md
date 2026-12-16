@@ -112,6 +112,47 @@ is not supported. Actual release upgrades/config changes require a reviewed stag
 with checkpoints and explicit migration/writer sequencing; do not bypass these
 guards to resume an interrupted migration.
 
+## Close Temporary Environments
+
+Cleanup is part of maintenance completion, not a later owner task. After successful
+verification, stop the disposable environment, preview the exact project, then
+remove it. Failed environments retained for diagnosis must be reported with their
+project, reason and cleanup condition. See [ADR 027](../../docs/adr/027-temporary-environment-closeout.md).
+
+```bash
+python3 scripts/maintenance/cleanup.py \
+  --project ops-board-rehearsal-example \
+  --artifact-root "$HOME/ops-board-rehearsals" --remove-images
+# Review the preview, then repeat with --apply to delete these resources.
+```
+
+Repeat `--project` for additional exact names and `--artifact-root` for other
+approved temporary Compose roots, such as `~/ops-board-maintenance`. Wildcards and
+live projects are refused. This command never stops containers for you: running,
+paused or unsettled containers block deletion. It removes the selected stopped
+containers, their unshared local volumes (including anonymous mounted volumes
+and orphan volumes with matching Compose/`ops-board.recovery` ownership labels),
+and owned networks without foreign endpoints. Bind-mounted files and archive
+directories are never deleted. If project containers are already gone, separately
+review the labelled orphan volumes and explicitly pass `--orphan-volume NAME`
+(repeatable) along with their exact `--project`. For a project with no remaining
+containers, only those named volumes are eligible, not sibling volumes or
+networks. Unlabelled orphans are never swept. Mounted volumes without project
+labels require both Docker's anonymous-volume label and a native anonymous
+name. If Docker cannot provide this evidence, cleanup refuses the volume.
+
+`--remove-images` additionally removes images used exclusively by these containers,
+but skips images with unrelated or backup/rollback/checkpoint tags. Protect any
+otherwise unused tooling or intentionally retained image with repeatable
+`--keep-image sha256:...`. Shared images, build cache and unrelated unused images
+are not pruned. When restored containers reference immutable image IDs rather
+than tags, explicitly review and pass each obsolete tag with `--image-ref TAG`;
+unreviewed aliases remain protected. The command uses the existing host maintenance lock, rechecks
+resources before deletion, never forces removal and verifies protected container
+identities, mounts, network membership and lifecycle afterward. A refusal can
+leave partial cleanup; inspect and preview the remaining projects before retrying.
+Finish with the passive `./scripts/verify-stack.sh --stack ops-board --context root`.
+
 ## Cold Checkpoint
 
 Choose an already-local immutable helper image containing `sh`, `tar`, and `du`.
@@ -233,7 +274,8 @@ Use the exact bundle path printed by backup; choose new target/project names:
 ./scripts/restore-stack.sh --stack plane --context root \
   --backup "$HOME/ops-board-backups/plane-<checkpoint>" \
   --target "$HOME/ops-board-rehearsals/plane-<checkpoint>" \
-  --project ops-board-rehearsal-plane-a --dry-run
+  --project ops-board-rehearsal-plane-a \
+  --recovery-subnet <reviewed-unused-private-IPv4-/24> --dry-run
 ```
 
 Dry-run verifies completion, all checksums/tar safety, source scope/context,
@@ -242,6 +284,17 @@ queries (and acquires the advisory maintenance lock); it neither extracts files
 nor creates volumes/containers. Other dry-runs print plans only, without querying
 Docker, except overlay dry-runs perform daemon-free source schema/contract renders,
 and therefore are not live preflight acceptance.
+
+Choose an unused RFC1918 IPv4 `/24`, not a copied address from another rehearsal.
+Restore checks all Docker IPAM ranges and Linux IPv4 route tables on the actual
+host-local Unix-socket daemon; remote contexts/Desktop VM routing are refused.
+If configured Docker pools expose adequate space, the explicit option is optional.
+Unknown or exhausted pools require it; no guessed daemon defaults or network prune.
+The selected isolated IPAM and inventory fingerprint are recorded privately in
+`recovery-network.json` and rechecked before data import. Staging does not reserve
+the network: revalidate the range immediately before first Compose startup.
+See [ADR 015](../../docs/adr/015-recovery-network-admission.md). The Linux host needs
+`ip` with JSON route support. Other maintenance operations refuse this option.
 
 Repeat without `--dry-run` to stage. Restore extracts configuration into the new
 private target, imports matched images, creates uniquely prefixed fresh volumes,
