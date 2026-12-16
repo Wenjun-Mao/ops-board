@@ -171,7 +171,21 @@ Update a specific stack:
 ./scripts/update-stack.sh --stack plane
 ```
 
-## backup.ps1
+## backup-kuma.sh
+
+On HP-15, from the repository root:
+
+```bash
+./scripts/backup-kuma.sh             # preflight only
+./scripts/backup-kuma.sh create      # capture, test restore, retain the newest seven by default
+./scripts/backup-kuma.sh verify      # repeat the test on the newest saved generation
+```
+
+See [online Kuma backups](maintenance/kuma-online.md) for recovery limits,
+private storage, retention and interrupted-run cleanup. These are on-demand
+commands. They never stop live Kuma or send test alerts.
+
+## Other Backup Tools
 
 For Linux secret-bearing **runtime state**, use `backup-stack.sh` and
 `restore-stack.sh`, not these configuration-only PowerShell archives. See the
@@ -186,6 +200,8 @@ restore refuse them. Overlay dry-runs render/validate source with Compose only,
 not the daemon; raw-layer validation additionally requires PyYAML in the operator's
 Python runtime and fails closed if missing. See the foundation workflow for protected scope/mount/resource
 contracts and matched archived-layer restoration; update still cannot apply a stage.
+
+## backup.ps1
 
 Creates a timestamped zip containing non-secret Ops Board config and docs:
 

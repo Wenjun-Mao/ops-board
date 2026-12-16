@@ -71,6 +71,7 @@ test_scripts_exist_and_parse() {
     scripts/update-stack.sh
     scripts/smoke-day1.sh
     scripts/backup-stack.sh
+    scripts/backup-kuma.sh
     scripts/restore-stack.sh
     scripts/verify-stack.sh
   )
@@ -164,6 +165,7 @@ test_init_local_config_keeps_and_rotates_secrets() {
 
 test_compose_wrappers_support_help_and_dry_run() {
   "$repo_root/scripts/bootstrap-uptime-kuma.sh" --help | grep -Fq "Usage:"
+  "$repo_root/scripts/backup-kuma.sh" --help | grep -Fq 'preview,create,verify'
   "$repo_root/scripts/status.sh" --help | grep -Fq "usage:"
   "$repo_root/scripts/update-stack.sh" --help | grep -Fq "usage:"
   "$repo_root/scripts/smoke-day1.sh" --help | grep -Fq "Usage:"

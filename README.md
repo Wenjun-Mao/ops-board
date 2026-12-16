@@ -32,6 +32,7 @@ ops-board/
 
   scripts/
     README.md
+    backup-kuma.sh
     bootstrap-uptime-kuma.sh
     init-local-config.sh
     smoke-day1.sh
@@ -172,6 +173,10 @@ Generic pull/check (retains existing containers; not a release migration):
 ```
 
 Changed images or stopped writers are refused; `--remove-orphans` is unsupported.
+For [online Uptime Kuma backups](scripts/maintenance/kuma-online.md), run
+`./scripts/backup-kuma.sh create` on HP-15. Each run tests a private restore
+before retiring older verified generations. It does not stop Kuma.
+
 For scoped cold backups, fresh isolated restores, passive readiness and reviewed
 release stages, see [maintenance and recovery](scripts/maintenance/README.md).
 

@@ -153,6 +153,13 @@ identities, mounts, network membership and lifecycle afterward. A refusal can
 leave partial cleanup; inspect and preview the remaining projects before retrying.
 Finish with the passive `./scripts/verify-stack.sh --stack ops-board --context root`.
 
+## Online Kuma Backup
+
+For routine HP-15 Kuma protection, use the [online backup and restore check](kuma-online.md).
+It verifies a logical dump while monitoring continues. It does not use,
+rotate or replace the cold checkpoints below. The December 14 cold attempt
+exited nonzero on shutdown; do not override that gate.
+
 ## Cold Checkpoint
 
 Choose an already-local immutable helper image containing `sh`, `tar`, and `du`.

@@ -91,7 +91,9 @@ heartbeat first. Do not edit Kuma in the UI during a change.
 ```
 
 The default preview reads live state only. Review the monitor number, retry
-delta and binding. Before a change, obtain a verified Kuma backup. If a cold
+delta and binding. Before a change, run
+[`./scripts/backup-kuma.sh create`](../../scripts/maintenance/kuma-online.md)
+on HP-15 and confirm a verified backup. If a cold
 checkpoint fails, an incomplete bundle does not count. See the
 [pilot receipt](../../docs/monitoring/maintenance-receipts/2026-12-14-kuma-telegram.md).
 After approval:
@@ -134,6 +136,10 @@ Uptime Kuma stores embedded MariaDB data under `/app/data` in the Docker volume 
 
 Keep this data on local Docker-managed storage. Do not move it to NFS, cloud sync folders, or remote filesystems unless that storage model has been deliberately tested for this workload.
 
+Use the [online backup runbook](../../scripts/maintenance/kuma-online.md)
+for the root HP-15 deployment. The separate SQL, configuration and data
+archives include private credentials. Do not copy a running MariaDB directory.
+
 ## Monitor Targets
 
 See `docs/monitors.md`.
@@ -146,14 +152,11 @@ Show status:
 ./scripts/status.sh --stack uptime-kuma
 ```
 
-Stop while preserving data:
+The following stop command is for a standalone installation only, not HP-15:
 
 ```bash
 docker compose --env-file .env -f stacks/uptime-kuma/compose.yaml down
 ```
 
-Reset and delete the Uptime Kuma volume:
-
-```bash
-docker compose --env-file .env -f stacks/uptime-kuma/compose.yaml down -v
-```
+Do not use `down -v` as a recovery step. The named volume contains monitor
+history, credentials and alert settings.
