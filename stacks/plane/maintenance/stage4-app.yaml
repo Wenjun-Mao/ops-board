@@ -23,16 +23,16 @@ services:
     environment:
       LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY:?Preserve the existing live secret}
   api:
-    image: makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}
+    image: ${PLANE_APP_TARGET_BACKEND_IMAGE:-makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}}
     environment: *required-app-env
   worker:
-    image: makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}
+    image: ${PLANE_APP_TARGET_BACKEND_IMAGE:-makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}}
     environment: *required-app-env
   beat-worker:
-    image: makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}
+    image: ${PLANE_APP_TARGET_BACKEND_IMAGE:-makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}}
     environment: *required-app-env
   migrator:
-    image: makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}
+    image: ${PLANE_APP_TARGET_BACKEND_IMAGE:-makeplane/plane-backend:${PLANE_APP_TARGET_RELEASE:-v1.4.2}}
     environment: *required-app-env
     profiles: [manual-jobs]
     deploy:

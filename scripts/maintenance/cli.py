@@ -29,6 +29,7 @@ def parser():
     value.add_argument("--backup", help="completed checkpoint directory")
     value.add_argument("--target", help="fresh restore directory outside checkout")
     value.add_argument("--project", help="unique ops-board-rehearsal-<name> project")
+    value.add_argument("--recovery-subnet", help="reviewed unused RFC1918 IPv4 /24 (restore only)")
     return value
 
 
@@ -40,6 +41,8 @@ def main():
         raise MaintenanceError("Timeout must be between 70 and 3600 seconds")
     if args.operation == "restore" and args.compose_overlay:
         raise MaintenanceError("Restore uses captured bytes; --compose-overlay is not allowed")
+    if args.recovery_subnet and args.operation != "restore":
+        raise MaintenanceError("--recovery-subnet is allowed only for isolated restore")
     deployment = Deployment(root, args.stack, args.context, args.compose_overlay)
     backup_root = outside_repo(args.backup_root or env_value(root, "OPS_BOARD_BACKUP_ROOT", str(Path.home() / "ops-board-backups")), root)
     if args.operation == "restore" and not all([args.backup, args.target, args.project]):
@@ -78,7 +81,8 @@ def main():
             backup(deployment, backup_root, args.archive_image, args.timeout_sec)
         elif args.operation == "restore":
             restore(Path(args.backup).absolute(), outside_repo(args.target, root), args.project,
-                    args.stack, args.context, args.timeout_sec, dry_run=args.dry_run)
+                    args.stack, args.context, args.timeout_sec, dry_run=args.dry_run,
+                    recovery_subnet=args.recovery_subnet)
         else:
             deployment.inspect()
             services = [s for s in deployment.services if s not in JOBS]

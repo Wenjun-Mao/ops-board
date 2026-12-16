@@ -14,12 +14,13 @@ RELEASE = PLANE / "maintenance"
 MANIFEST = json.loads((RELEASE / "release.json").read_text())
 APP_SERVICES = ["web", "space", "admin", "live", "api", "worker", "beat-worker", "migrator", "proxy"]
 BACKENDS = ["api", "worker", "beat-worker", "migrator"]
+APP_BACKEND_ID = "sha256:56f9b3452d90b719aecf094639110ff120345e85519a50bffa0fa7a5757594ad"
 REQUIRED = ["SECRET_KEY", "LIVE_SERVER_SECRET_KEY", "POSTGRES_PASSWORD", "DATABASE_URL",
             "AMQP_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]
 
 
 class ManifestTests(unittest.TestCase):
-    def test_original_storage_pin_agrees_without_promoting_candidate(self):
+    def test_original_storage_pin_is_retained_and_accepted_silo_is_default(self):
         digest = "quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e"
         self.assertEqual(MANIFEST["baseline"]["PLANE_STORAGE_IMAGE"], digest)
         self.assertEqual(MANIFEST["observations_not_defaults"]["storage_repo_digest"], digest)
@@ -28,22 +29,42 @@ class ManifestTests(unittest.TestCase):
         for path in [ROOT / ".env.example", PLANE / "plane.env.example"]:
             values = dict(line.split("=", 1) for line in path.read_text().splitlines()
                           if line and not line.startswith("#"))
-            self.assertEqual(values["PLANE_STORAGE_IMAGE"], digest)
-        self.assertIn("PLANE_STORAGE_IMAGE:-" + digest, (PLANE / "compose.yaml").read_text())
+            self.assertEqual(values["PLANE_STORAGE_IMAGE"], MANIFEST["current_defaults"]["PLANE_STORAGE_IMAGE"])
+        self.assertIn("PLANE_STORAGE_IMAGE:-" + MANIFEST["current_defaults"]["PLANE_STORAGE_IMAGE"],
+                      (PLANE / "compose.yaml").read_text())
 
     def test_manifest_schema_and_paths(self):
         self.assertEqual(set(MANIFEST), {"schema_version", "status", "project", "official_assets",
-                                        "baseline", "observations_not_defaults", "stages"})
-        self.assertEqual(MANIFEST["schema_version"], 1)
-        self.assertEqual(MANIFEST["status"], "prepared-not-deployed")
+                                        "baseline", "current_defaults", "technically_accepted_stages",
+                                        "observations_not_defaults", "stages", "deferred_stages"})
+        self.assertEqual(MANIFEST["schema_version"], 2)
+        self.assertEqual(MANIFEST["status"], "partially-deployed-owner-acceptance-pending")
+        self.assertEqual(MANIFEST["baseline"]["PLANE_POSTGRES_VERSION"], "15.7-alpine")
+        self.assertEqual(MANIFEST["current_defaults"]["PLANE_POSTGRES_VERSION"], "15.19-alpine")
+        self.assertEqual(MANIFEST["current_defaults"]["APP_RELEASE"], "v1.4.2")
+        self.assertEqual(MANIFEST["current_defaults"]["PLANE_BACKEND_IMAGE"], APP_BACKEND_ID)
+        self.assertEqual([s["id"] for s in MANIFEST["technically_accepted_stages"]], ["3-db", "3-cache", "4-app", "5-storage"])
+        for accepted in MANIFEST["technically_accepted_stages"]:
+            self.assertRegex(accepted["image_id"], r"^sha256:[0-9a-f]{64}$")
+            self.assertRegex(accepted["root_checkpoint_sha256"], r"^[0-9a-f]{64}$")
+            self.assertTrue((ROOT / accepted["receipt"]).is_file())
+            self.assertIs(accepted["owner_acceptance_pending"], True)
         self.assertEqual(MANIFEST["project"], "ops-board")
         self.assertEqual([s["id"] for s in MANIFEST["stages"]],
-                         ["3-db", "3-cache", "4-app", "5-storage", "6-rabbit-bridge", "6-rabbit-final"])
+                         ["3-db", "3-cache", "4-app", "5-storage", "6-rabbit-bridge"])
         for stage in MANIFEST["stages"]:
             self.assertEqual(set(stage), {"id", "overlay", "versions", "services", "gate"})
             self.assertTrue((RELEASE / stage["overlay"]).is_file())
             self.assertEqual(len(stage["versions"]), 1)
             self.assertTrue(stage["gate"])
+        deferred = MANIFEST["deferred_stages"]
+        self.assertEqual(len(deferred), 1)
+        self.assertEqual(deferred[0]["id"], "6-rabbit-final")
+        self.assertEqual(deferred[0]["versions"], {"PLANE_RABBITMQ_TARGET_VERSION": "4.3.6-management-alpine"})
+        self.assertTrue(deferred[0]["reason"])
+        self.assertTrue((ROOT / deferred[0]["decision"]).is_file())
+        self.assertEqual(MANIFEST["stages"][-1]["versions"],
+                         {"PLANE_RABBITMQ_TARGET_VERSION": "4.2.9-management-alpine"})
         for name, asset in MANIFEST["official_assets"].items():
             self.assertEqual(asset["url"], f"https://github.com/makeplane/plane/releases/download/v1.4.2/{name}")
             self.assertRegex(asset["sha256"], r"^[0-9a-f]{64}$")
@@ -98,15 +119,29 @@ class ComposeReleaseTests(unittest.TestCase):
 
     def test_fresh_example_and_fallbacks_agree_with_live_baseline(self):
         normal = self.render()
-        fallback = self.render(missing=MANIFEST["baseline"])
-        for name, expected in {"plane-db": "postgres:15.7-alpine", "plane-redis": "valkey/valkey:7.2.11-alpine",
-                               "plane-mq": "rabbitmq:3.13.6-management-alpine",
-                               "plane-minio": MANIFEST["baseline"]["PLANE_STORAGE_IMAGE"]}.items():
+        fallback = self.render(missing=[*MANIFEST["baseline"], "PLANE_BACKEND_IMAGE"])
+        for name, expected in {"plane-db": "postgres:15.19-alpine", "plane-redis": "valkey/valkey:7.2.14-alpine",
+                               "plane-mq": "rabbitmq:4.2.9-management-alpine",
+                               "plane-minio": MANIFEST["current_defaults"]["PLANE_STORAGE_IMAGE"]}.items():
             self.assertEqual(normal["services"][name]["image"], expected)
             self.assertEqual(fallback["services"][name]["image"], expected)
         for name in APP_SERVICES:
-            self.assertTrue(normal["services"][name]["image"].endswith(":v1.3.1"))
+            expected = APP_BACKEND_ID if name in BACKENDS else "makeplane/plane-" + {"web": "frontend"}.get(name, name) + ":v1.4.2"
+            self.assertEqual(normal["services"][name]["image"], expected)
             self.assertEqual(normal["services"][name]["image"], fallback["services"][name]["image"])
+
+    def test_current_backend_unset_empty_and_explicit_selection_are_coherent(self):
+        for config in [self.render(missing=["PLANE_BACKEND_IMAGE"]),
+                       self.render(changes={"PLANE_BACKEND_IMAGE": ""})]:
+            self.assertEqual({config["services"][role]["image"] for role in BACKENDS}, {APP_BACKEND_ID})
+            self.assertTrue(all(config["services"][role]["environment"]["AUTHENTICATION_RATE_LIMIT"] == "10/minute"
+                                for role in BACKENDS))
+            self.assertEqual(config["services"]["migrator"]["profiles"], ["manual-jobs"])
+            self.assertEqual(config["services"]["migrator"]["deploy"]["restart_policy"]["condition"], "none")
+        selected = self.render(changes={"PLANE_BACKEND_IMAGE": "sha256:" + "a" * 64})
+        self.assertEqual({selected["services"][role]["image"] for role in BACKENDS}, {"sha256:" + "a" * 64})
+        ordinary = self.render(all_profiles=False)
+        self.assertNotIn("migrator", ordinary["services"])
 
     def test_optional_hostname_preserves_absent_baseline_and_explicit_identity(self):
         absent = self.render(missing=["PLANE_RABBITMQ_HOSTNAME"])
@@ -129,10 +164,10 @@ class ComposeReleaseTests(unittest.TestCase):
             self.assertEqual(changed, {service})
 
     def test_each_stage_changes_only_its_images_and_preserves_resources(self):
-        baseline = self.render()
+        baseline = self.render(changes=MANIFEST["baseline"])
         for stage in MANIFEST["stages"]:
             with self.subTest(stage=stage["id"]):
-                changes = stage["versions"] | {"PLANE_RABBITMQ_HOSTNAME": "3bb3429c1ce3"}
+                changes = MANIFEST["baseline"] | stage["versions"] | {"PLANE_RABBITMQ_HOSTNAME": "3bb3429c1ce3"}
                 candidate = self.render(stage["overlay"], changes=changes)
                 changed = {name for name, service in candidate["services"].items()
                            if service["image"] != baseline["services"][name]["image"]}
@@ -183,6 +218,20 @@ class ComposeReleaseTests(unittest.TestCase):
         self.render("stage6-rabbit.yaml", changes={"PLANE_RABBITMQ_TARGET_VERSION": "4.2.9-management-alpine"},
                     expect_error=True)
 
+    def test_derived_backend_selector_is_shared_without_changing_other_roles(self):
+        image = "sha256:" + "1" * 64
+        official = self.render("stage4-app.yaml")
+        derived = self.render("stage4-app.yaml", changes={"PLANE_APP_TARGET_BACKEND_IMAGE": image})
+        for name in APP_SERVICES:
+            with self.subTest(role=name):
+                if name in BACKENDS:
+                    expected = dict(official["services"][name], image=image)
+                    self.assertEqual(derived["services"][name], expected)
+                else:
+                    self.assertEqual(derived["services"][name], official["services"][name])
+        self.assertNotIn("migrator", self.render("stage4-app.yaml", all_profiles=False,
+            changes={"PLANE_APP_TARGET_BACKEND_IMAGE": image})["services"])
+
     def test_app_migrator_is_not_implicitly_selected(self):
         candidate = self.render("stage4-app.yaml", all_profiles=False)
         self.assertNotIn("migrator", candidate["services"])
@@ -206,11 +255,11 @@ class ComposeReleaseTests(unittest.TestCase):
 
     def test_cumulative_overlays_do_not_revert_previously_accepted_images(self):
         overlays = ["stage3-db.yaml", "stage3-cache.yaml", "stage4-app.yaml", "stage5-storage.yaml", "stage6-rabbit.yaml"]
-        candidate = self.render(*overlays, changes={"PLANE_RABBITMQ_TARGET_VERSION": "4.3.6-management-alpine",
+        candidate = self.render(*overlays, changes={"PLANE_RABBITMQ_TARGET_VERSION": "4.2.9-management-alpine",
                                                    "PLANE_RABBITMQ_HOSTNAME": "3bb3429c1ce3"})
         self.assertEqual(candidate["services"]["plane-db"]["image"], "postgres:15.19-alpine")
         self.assertEqual(candidate["services"]["plane-redis"]["image"], "valkey/valkey:7.2.14-alpine")
-        self.assertEqual(candidate["services"]["plane-mq"]["image"], "rabbitmq:4.3.6-management-alpine")
+        self.assertEqual(candidate["services"]["plane-mq"]["image"], "rabbitmq:4.2.9-management-alpine")
         self.assertEqual(candidate["services"]["plane-minio"]["image"], "pgsty/silo:RELEASE.2026-09-16T00-00-00Z")
         for name in APP_SERVICES:
             self.assertTrue(candidate["services"][name]["image"].endswith(":v1.4.2"))

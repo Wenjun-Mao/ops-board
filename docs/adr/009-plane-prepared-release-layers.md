@@ -3,8 +3,15 @@
 ## Status
 
 Accepted for source preparation only. Runtime compatibility, deployment and the
-storage-backend decision are not accepted by this record; ADR 008 is reserved
-for tested storage selection.
+storage-backend decision are not accepted by this record. ADR 008 now records
+tested isolated storage selection; live adoption remains a separate gate.
+The October 11 execution mandate permits scoped live promotion after native
+technical gates, without a renewed successful-milestone approval. ADR 020 sets
+the admitted broker target to 4.2.9 and defers 4.3; owner acceptance remains pending.
+PostgreSQL 15.19 passed the live-stage gates on October 12; the remaining four
+live stages were still pending at that checkpoint. Valkey 7.2.14 subsequently
+passed its live gates; application, storage and broker remain pending. The live
+receipts record source convergence separately from owner acceptance.
 
 ## Context
 
@@ -21,6 +28,13 @@ overrides and a versioned nonsecret release manifest live beside Plane under
 `stacks/plane/maintenance/`; each stage changes only its owning services. Operators
 retain accepted layers cumulatively, freeze actual resolved config/image identities
 privately, and invoke only scoped services with no dependencies or implicit pulls.
+The manifest keeps `baseline` as the immutable original preparation tuple.
+`current_defaults` and `technically_accepted_stages` record incremental technical
+promotion, without turning manifest metadata into execution permission. Each
+accepted stage converges only its owning fallback/example and any existing
+explicit live version keys. Absent keys use the accepted fallback; do not append
+new overrides or regenerate ignored env. Re-resolve the full Root config, retain
+historical per-role creation provenance and verify parity without recreation.
 
 One target release variable controls all nine app images, including migrator and
 proxy. Target backend credentials/URLs and live secrets are required, never
@@ -28,6 +42,12 @@ generated or defaulted. Repository `PLANE_DEBUG`, ports, endpoints and named vol
 are intentionally retained. Migrator is explicitly profiled with no failure retry;
 schema success precedes writer startup. Storage image/command is prepared separately
 and cannot be considered accepted based on configuration rendering.
+
+A fresh cold family proves complete native database equality to a sealed migrated
+predecessor and rechecks its migration ledger before writers. Preserve a bounded
+acyclic ancestry chain to the actual completed job; do not rerun it or manufacture
+an exited replacement. Job identity, timestamps, typed exit zero and no OOM are
+required. This schema proof is separate from application/product acceptance.
 
 Rabbit hostname is optional in baseline and required at the upgrade stage. Absent
 means no explicit Docker hostname; it does not guarantee node preservation during

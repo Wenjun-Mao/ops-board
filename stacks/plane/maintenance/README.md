@@ -1,8 +1,23 @@
 # Plane Staged Release
 
-Prepared configuration only. No live deployment, compatibility acceptance, or
-storage decision is certified here. Start with [release.json](release.json) and
-the [maintenance foundation](../../../scripts/maintenance/README.md).
+Current development configuration and retained staged-maintenance evidence.
+On October 12 the owner cancelled the migration/preservation workflow because
+there is no working data to preserve. Plane is running on the updated tuple and
+basic stack readiness passed. RabbitMQ's cancelled full preservation gates are
+not claimed complete. Start with the
+[development receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-development-refresh.md)
+and [release.json](release.json). The longer workflow below remains a reference
+for future data-bearing maintenance, not the current execution mandate.
+The owner subsequently chose a Plane-only reset. The current instance has fresh
+data and accounts require first-run setup; see the
+[reset receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-dev-reset.md).
+
+Temporary rehearsal/probe Docker resources were removed on October 22; see the
+[cleanup receipt](../../../docs/monitoring/maintenance-receipts/2026-10-22-temporary-environment-cleanup.md). Retained
+filesystem checkpoints and evidence were not deleted. Future maintenance must
+close out successful temporary environments before handoff, including labelled
+orphan volumes; see [ADR 027](../../../docs/adr/027-temporary-environment-closeout.md)
+and the [cleanup entrypoint](../../../scripts/maintenance/README.md#close-temporary-environments).
 
 ## Inputs and Adaptation
 
@@ -20,19 +35,31 @@ The prepared overlay instead requires existing secrets/credential URLs, retains
 the repository's `PLANE_DEBUG` mapping, ports, URLs, named volumes and commands,
 and passes the variables asset's authentication rate limit to backend services.
 Worker/beat inherit the [exec launcher](../lifecycle/README.md); API and migrator
-remain official. Verify graceful runtime stops before the next cold checkpoint.
-September Silo is a separate **unaccepted** stage, not bundled with the app.
+retain upstream entrypoints. The accepted derived build modifies the upload
+contract in all four backend roles, not their launch ordering. Verify graceful
+runtime stops before the next cold checkpoint.
+September Silo is a separate stage, not bundled with the app. Its live
+preservation, application, restart, recovery and source-convergence gates passed.
+The [integrated RabbitMQ receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-rabbitmq.md)
+records the 4.2.9 bridge's actual task, retained-message, restart and cold-recovery
+pass. The separate 4.3.6 gate refused the pinned Celery client's transient
+non-exclusive control queues, denied by the new broker default. No compatibility
+opt-in was enabled. ADR 020 records the owner's choice of 4.2.9 as this release's
+final target; 4.3 remains deferred. Live 4.2.9 development startup is recorded
+separately from the cancelled full migration/recovery acceptance protocol.
 
-Baseline Compose/example defaults remain v1.3.1, PostgreSQL 15.7, Valkey 7.2.11,
-RabbitMQ 3.13.6 and the unchanged original Quay MinIO bytes pinned at
-`quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e`.
-Manager-supplied HP evidence records RELEASE.2025-09-07 and local image ID
-`sha256:69b2ec208575b69597784255eec6fa6a2985ee9e1a47f4411a51f7f5fdd193a9`.
-This reproducibility correction is not storage replacement acceptance or a
-recreation instruction. Keep existing ignored env; the manager selectively
-converges its pin without recreation. Refresh actual IDs before any change.
-Independent baseline variables
-allow accepted pins to converge later; none automatically activates a target.
+Current Compose/example defaults select v1.4.2 with the frozen shared text-MIME
+patched backend, PostgreSQL 15.19, Valkey 7.2.14, RabbitMQ 4.2.9 and Silo
+`RELEASE.2026-09-16T00-00-00Z`. Historical checkpoints retain the old MinIO
+artifact; obsolete rehearsal containers and cached images are not permanent
+archives. The preservation statements below describe the staged migration,
+before the owner's later Plane-only development reset. Future reset scope still
+requires an explicit owner choice.
+The manifest's `baseline` remains the original preparation tuple; `current_defaults`
+and `technically_accepted_stages` track technical promotion separately from owner
+acceptance. See the [live PostgreSQL receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-live-postgresql.md).
+Independent version variables allow accepted pins to converge without activating
+other targets. An accepted fallback needs no new key in existing ignored env.
 Never regenerate env, rotate secrets, or change another stack for these stages.
 
 ## Resolve and Freeze Each Stage
@@ -84,6 +111,10 @@ Record the exact prior running IDs; restore only that set after acceptance.
    and `beat-worker`. Drain safe outstanding tasks with existing workers; then
    stop workers gracefully. Check Rabbit ready/unacknowledged counts again. Never
    discard messages or use force-stop as proof of a clean checkpoint.
+   Enumerate the broker's actual vhosts and query each with explicit `--vhost`;
+   an empty implicit `/` vhost does not prove Plane's vhost is drained. Also check
+   Celery active/reserved/scheduled work before stopping consumers. See the
+   [application rehearsal correction](../../../docs/monitoring/maintenance-receipts/2026-10-11-plane-postgresql-application.md#evidence-correction-and-verification).
 2. Require migrator inactive and its prior run successful. Stop storage/cache/DB
    and broker cleanly, check stop exits/OOM state, and record all mounts, Rabbit
    identity/cookie/definitions/flags and any external key material beforehand.
@@ -126,12 +157,24 @@ config are captured by the foundation; isolated restore needs no current source
 layers and starts no jobs/writers. Empty `resume_container_ids` and real matched
 restore/application gates remain mandatory, not inferred from a source render.
 
-Retain the complete bundle, old images and failed/new state. At each stage, start
+During an active migration, retain the complete bundle, required rollback images
+and failed/new state. After acceptance or cancellation, close out temporary Docker
+environments under ADR 027; retain filesystem archives separately. At each stage, start
 only infrastructure needed for checks. Do not reopen ingress or producers until
 the manager accepts migration/readiness gates. Real acceptance writes are explicit
 and invalidate a no-loss return to the checkpoint; never automatically roll back
 or resume after migration failure. Restore old **data/config/images together**
 into isolated resources, then review any live recovery and subsequent-write loss.
+
+Preflight Docker network capacity before allocating recovery resources. Retained
+networks can exhaust automatic address pools even when their containers are
+stopped. The [cache rehearsal](../../../docs/monitoring/maintenance-receipts/2026-10-11-plane-valkey.md#evidence-corrections-and-follow-up)
+used new test-only explicit IPAM after checking all Docker ranges and host routes
+for overlap, while retaining internal/isolated gateway modes. Shared restore now
+admits an unused `--recovery-subnet` before importing volumes, under
+[ADR 015](../../../docs/adr/015-recovery-network-admission.md). Unknown/exhausted
+automatic pools fail closed. Do not prune retained evidence, reuse live networks
+or blindly copy a rehearsal subnet to bypass creation failure.
 
 ## Stage 3: PostgreSQL and Valkey Separately
 
@@ -147,7 +190,10 @@ into isolated resources, then review any live recovery and subsequent-write loss
   and [PostgreSQL's guidance](https://www.postgresql.org/docs/15/sql-altercollation.html).
   Its unused-collation finding is not a waiver for a different/live catalog.
   A null libc version is not proof of unchanged sorting; application ordering
-  behavior still needs verification.
+  behavior still needs verification. The
+  [scoped application rehearsal](../../../docs/monitoring/maintenance-receipts/2026-10-11-plane-postgresql-application.md)
+  passed a bounded 24-string comparison, existing-session access, work-item/PNG
+  flows and full-family recovery; the text-upload limitation remains unaccepted.
 - Quiesce/checkpoint; select only DB, then verify readiness and required repairs:
   `"${stage[@]}" up -d --no-deps --pull never plane-db`.
 - Explicitly start required unchanged infrastructure and the prior app cohort,
@@ -156,6 +202,16 @@ into isolated resources, then review any live recovery and subsequent-write loss
 - `stage3-cache.yaml`: take a **new** checkpoint; target **7.2.14-alpine** within
   Valkey 7.2. Select only `plane-redis` with the same scoped `up` flags. Verify
   persisted state, sessions/cache, pub/sub and live collaboration, not only PING.
+- Check the actual application cache/session contract. In frozen v1.3.1, API
+  startup runs `clear_cache` before Gunicorn, while sessions use PostgreSQL.
+  Compare restored RDB keys/values/expiry and stream state **before app writers**;
+  then separately verify new Django cache writes/reads, database-backed sessions,
+  existing browser access and two-client live editing after normal startup.
+  Do not disable cache clearing or mistake it for cache-engine data loss. The
+  [isolated cache receipt](../../../docs/monitoring/maintenance-receipts/2026-10-11-plane-valkey.md)
+  passed those flows. The [live cache receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-live-valkey.md)
+  now records live restart/recovery and technical acceptance; complete Plane and
+  owner acceptance remain pending.
 - Keep unrelated stacks running. Same-major upgrades still require matched-state
   recovery and manager acceptance, not automatic downgrade on target-written data.
 
@@ -164,30 +220,49 @@ into isolated resources, then review any live recovery and subsequent-write loss
 Keep accepted DB/cache pins and original storage/broker. Every application image,
 including proxy and migrator, must resolve to **v1.4.2** via the single
 `PLANE_APP_TARGET_RELEASE`; do not stage independently versioned app containers.
+For the approved [empty-text-MIME correction](backend-patch/README.md), freeze the
+derived build's local immutable ID as `PLANE_APP_TARGET_BACKEND_IMAGE`. One selector
+controls all four backend roles; other apps retain the matching upstream release.
+Absent this selector keeps the official image. Rendering cannot certify the base,
+patch or security contract: require the sealed build and native Phase 1 evidence.
+The [October 12 application receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-application.md)
+passes isolated application, upload/policy, worker, restart and full-family
+recovery gates. It is not live adoption or owner acceptance.
 All existing credential values must be nonempty. Missing values fail config
 resolution; nonempty placeholders are not evidence of valid credentials.
 
-After the final held-writer checkpoint, explicitly start infrastructure only.
-Run the profiled one-shot migrator with a bounded wait and require exit zero:
+For the existing Root deployment, use the distinct Created-cohort contract in
+`runtime/root_app_driver.py`, with `root_app_contract.py`, `root_app_reader.py`
+and `root_app_initialization.py`. See [ADR 023](../../../docs/adr/023-created-plane-application-first-starts.md).
+Do not pass newly Created roles to `RootStartup`, infer a successful job from
+source, or use a blanket Compose startup as application admission.
 
-```bash
-timeout 600 "${stage[@]}" --profile manual-jobs up --no-deps --pull never \
-  --abort-on-container-exit --exit-code-from migrator migrator
-```
+After the fresh held-writer checkpoint and exact creation-only admission, start
+the four unchanged infrastructure roles individually. Verify native database,
+cache, checkpoint, old-model application and existing-session state first.
+Explicitly start the real new profiled migrator once, wait within the bound, and
+check actual exit zero/no OOM/retries, timestamps, logs and native preservation.
+A genuine fast completion has its own intent-bound admission, not invented
+Running history. Never start writers after a failed or unfinished schema job.
 
-Check the actual container exit and migration logs too, especially on timeout.
-The target migrator has no restart retry and is excluded from default service
-selection. Never start app writers after a failed/unfinished job. After success:
-
-```bash
-"${stage[@]}" up -d --no-deps --pull never api worker web space admin live proxy
-# Start scheduling only after an explicitly safe task is consumed/acknowledged:
-"${stage[@]}" up -d --no-deps --pull never beat-worker
-```
+Start `api`, `live`, `web`, `space`, then `admin`. Native API/inventory/hazard
+checks precede `worker`; owned worker PID-1, control and all-vhost drain checks
+precede `beat-worker`. Verify beat and drain before starting `proxy` last.
+The driver requires frozen actual Engine/network defaults for selected first
+starts and rechecks source/runtime/seal/outside bindings throughout. Private
+snapshots never authorize automatic resume. Source tests and disposable native
+serialization probes are not live acceptance.
 
 Restore only previously running replicas. Verify old login/workspace, create/edit
 test records, safe background work, live updates, old attachment downloads and
 new uploads. Clean up only test-owned records. A tag reversal is not schema rollback.
+
+Cold recovery proves native database equality to the sealed migrated predecessor
+and rechecks the migration ledger. It does not rerun a successful migrator or
+manufacture a new exited job. The runtime helpers retain a bounded acyclic
+predecessor chain with the original job's actual identity and completion state.
+Each actor uses a distinct localhost browser origin; see
+[ADR 017](../../../docs/adr/017-recovery-browser-state-boundary.md).
 
 ## Stage 5: Copied Full Storage State First
 
@@ -198,6 +273,13 @@ there is no `minio` executable alias. The stage command remains
 `server /export --console-address :9090`, never `minio server ...`.
 Keep volume/endpoint/bucket names and actual credentials;
 there is no new console/public port or optional storage mode.
+
+Both pinned old and target images declare the anonymous `/data` mount. The
+October 12 never-started Compose 5.6.0 probe retained the same physical volume
+with implicit and explicitly anonymous declarations. This is retention evidence,
+not live adoption: the source-graph admission must still distinguish authored
+mounts, image-defined mounts and observed physical identities without inventing
+named source aliases or dropping a mount.
 
 Rehearse on a separate full cold copy of **every** storage mount, including
 `.minio.sys` metadata/IAM and any anonymous image volume. Never run old and new
@@ -211,8 +293,13 @@ and old-format rollback constraints before accepting any backend decision.
 
 Only after copied-state/behavior acceptance: quiesce again, take the final coherent
 checkpoint, apply `stage5-storage.yaml` to **plane-minio only**, and rerun the same
-set. Retain old full state and image. ADR 008 remains unaccepted/uncreated here;
-failed compatibility stops this stage, not a silent alternative engine selection.
+set. Retain old full state and image. The
+[October 12 storage receipt](../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-storage.md)
+and [ADR 008](../../../docs/adr/008-maintained-plane-object-storage.md) record the
+isolated technical pass and feature/IAM limits; live adoption remains pending.
+Select a canary cover before project creation to avoid scheduling deletion of
+its generated cover. Retain refused fixtures/copies instead of weakening the
+scheduler guard. Failed compatibility stops this stage, not an alternate engine.
 
 ## Stage 6: Rabbit Bridge, Flags, Preserved Node
 
@@ -241,14 +328,39 @@ export PLANE_RABBITMQ_TARGET_VERSION=4.2.9-management-alpine
 ```
 
 Require correct node, healthy diagnostics, no alarms, queue/message/permission
-recovery and stable required feature flags before accepting the bridge. Take a
-separate checkpoint before setting **4.3.6-management-alpine** and repeating the
-scoped broker upgrade; never jump 3.13 directly to 4.3. Demonstrate real Celery
+recovery and stable required feature flags before accepting the 4.2.9 target.
+**4.3.6-management-alpine is deferred, not a runnable step in this rollout.**
+A future evaluation needs a new client-compatibility decision, fresh checkpoint
+and integrated qualification under ADR 020; never jump 3.13 directly to 4.3. Demonstrate real Celery
 publish/consume/ack before normal producers/scheduling resume. Feature flags/data
 formats can prevent downgrade: use old matched checkpoint recovery, accounting
 for subsequent jobs, never old images on migrated broker state.
 
 ## Source Checks and Remaining Acceptance
+
+The Root recovery helpers implement [ADR 021](../../../docs/adr/021-root-plane-recovery-and-session-reuse.md).
+`runtime/root_family.py` provides read-only admission, while
+`runtime/root_boundary.py` holds writers before coherent native measurement and
+allows only exact backup cleanup. A cleanly stopped listener is not rejected for
+Docker's retained shutdown health probe. Never measure periodic-task state while
+beat can still flush it, or exclude that table to make recovery pass.
+
+`runtime/root_checkpoint.py` seals a separate index over an unchanged foundation
+backup. `runtime/root_restore.py` imports fresh isolated resources and verifies
+all eleven volume archives before startup. The actual historical migration job
+is referenced, not rerun. `runtime/root_session.py` proves the exact restored
+session/user before the separately approved browser reuse; it never installs a
+cookie or manufactures credentials. These helpers are not a generic unattended
+live-upgrade command, and source tests do not certify a native recovery pass.
+
+`runtime/root_stage_contract.py` calculates one admitted stage and validates
+never-started target IDs without fabricating job history. `root_recreation.py`
+binds the exact sealed cold generation and source/dotenv hashes, creates only
+those target roles, and starts nothing. `root_start.py` resumes an admitted
+unchanged application cohort after infrastructure proof, checks native inventory
+and worker safety before opening ingress last, and never reruns the schema job.
+These bounded capabilities do not certify the five live stages or remove their
+fresh browser, restart and complete-family recovery gates.
 
 ```bash
 python3 -m unittest discover -s scripts/tests -p 'test_plane_release.py' -v

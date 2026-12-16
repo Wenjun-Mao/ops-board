@@ -150,5 +150,4 @@ else
 fi
 
 printf 'Local config is ready.\n'
-printf 'Start Ops Board with:\n'
-printf 'docker compose --env-file .env -f compose.yaml up -d\n'
+printf 'For an empty deployment, follow docs/monitoring/first-run-accounts.md before starting the stack.\n'

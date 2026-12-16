@@ -1,0 +1,2 @@
+Ops Board isolated filename check.
+Spaces, accents and Chinese characters belong to the filename contract.

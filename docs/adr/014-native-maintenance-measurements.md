@@ -47,6 +47,11 @@ skip preservation gates. Failed attempts remain failed and are retained.
 - Refresh inspected container states before every stop. Partial startup is valid
   only inside an explicitly owned isolated restore; live preflight still requires
   the full scoped deployment. Never treat startup construction as readiness.
+- Celery running as PID 1 is a lifecycle gate, not broker/control readiness.
+  Before diagnostics or beat, require a bounded ping from exactly the owned
+  worker. Retry only the native exit-69/no-responder startup diagnostic; foreign
+  responders, authentication errors and other failures remain fatal. Retain the
+  original failed attempt and never rerun tasks to manufacture a pass.
 - Bind diagnostic merge evidence to actual output part format. The pinned
   selector uses horizontal merges for compact output, even with vertical merging
   enabled. Require bounded naturally completed merges, matching output geometry,

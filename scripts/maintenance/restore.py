@@ -11,6 +11,7 @@ from archives import safe_tar, validate_bundle
 from backup import helper, helper_run
 from common import MaintenanceError, docker_json, run, write_json
 from deployment import GROUPS, JOBS
+from recovery_network import preflight as network_preflight
 
 
 def compose_literals(value):
@@ -123,11 +124,13 @@ def validate_target(bundle, manifest, target, project, stack, context):
         raise MaintenanceError("Restore network name is already in use")
 
 
-def restore(bundle, target, project, stack, context, timeout, *, dry_run=False):
+def restore(bundle, target, project, stack, context, timeout, *, dry_run=False, recovery_subnet=None):
     manifest = validate_bundle(bundle)
     validate_target(bundle, manifest, target, project, stack, context)
+    address_count = len(manifest["services"]) + 4
+    allocation = network_preflight(recovery_subnet, required_addresses=address_count)
     if dry_run:
-        print(f"Validated checkpoint. Would stage fresh isolated project {project}; no containers will start.")
+        print(f"Validated checkpoint and subnet {allocation['subnet']}. Would stage fresh isolated project {project}; no containers will start.")
         return
     # Space for extracted config, images, and data plus tar overhead/headroom.
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -145,6 +148,8 @@ def restore(bundle, target, project, stack, context, timeout, *, dry_run=False):
         config = json.loads((bundle / "compose.json").read_text())
         containers = json.loads((bundle / "containers.json").read_text())
         config = isolated_config(config, containers, manifest, target, project)
+        config["networks"]["recovery"]["ipam"] = allocation["ipam"]
+        write_json(target / "recovery-network.json", allocation)
         # Validate topology before importing images or creating any volumes.
         write_json(target / "compose.json", compose_literals(config))
         run(["docker", "compose", "-f", str(target / "compose.json"), "config", "--quiet"])
@@ -154,6 +159,8 @@ def restore(bundle, target, project, stack, context, timeout, *, dry_run=False):
             if info["Id"] != image["id"] or info["Architecture"] != image["architecture"] or info["Os"] != image["os"]:
                 raise MaintenanceError("Recovery image identity/architecture mismatch")
         helper(manifest["archive_image"])
+        # Image loading can be slow; refuse a newly overlapping route before data import.
+        network_preflight(allocation["subnet"], required_addresses=address_count)
         for key, volume in manifest["volumes"].items():
             name = f"{project}-{key}"
             # Recheck after slow validation/import and never use volume-create's reuse behavior.

@@ -82,35 +82,16 @@ ops-board/
 
 ## Quick Start
 
-Linux is the default operator environment. On `HP-15`, use the Tailscale/MagicDNS hostname in generated browser-facing URLs:
+**New Linux deployment:** follow [First-Run Accounts](docs/monitoring/first-run-accounts.md)
+from the repository root. It covers local config, the required Plane backend
+image, one-time database initialization, Kuma bootstrap and the two manual
+account setups. A plain Compose start skips Plane's initialization job.
+
+**Existing HP-15 deployment:** check the running stack without changing
+containers, credentials or monitors:
 
 ```bash
-./scripts/init-local-config.sh --host hp-15
-```
-
-This creates ignored local files:
-
-- `.env`
-- `secrets/signoz_jwt_secret`
-- `secrets/plane_secret_key`
-- `secrets/plane_postgres_password`
-- `secrets/plane_rabbitmq_password`
-- `secrets/plane_minio_password`
-- `secrets/uptime_kuma_admin_password`
-
-This also creates the ignored `stacks/plane/plane.env` file when it is missing.
-
-Start Ops Board:
-
-```bash
-docker compose --env-file .env -f compose.yaml up -d
-```
-
-Bootstrap Uptime Kuma, then run the board smoke:
-
-```bash
-./scripts/bootstrap-uptime-kuma.sh
-./scripts/smoke-day1.sh --skip-onboarding
+./scripts/verify-stack.sh --stack ops-board --context root
 ```
 
 Open Homepage:
@@ -124,20 +105,6 @@ Use `localhost` only from a shell or browser running directly on the deployment 
 ```text
 http://<tailscale-hostname>:3000
 ```
-
-## Clean Rebuild From Separate Projects
-
-During this development phase, it is safe to wipe local stack data and rebuild under the root `ops-board` project:
-
-```bash
-docker compose --env-file stacks/plane/plane.env -f stacks/plane/compose.yaml down -v
-docker compose --env-file .env -f stacks/homepage/compose.yaml down -v
-docker compose --env-file .env -f stacks/uptime-kuma/compose.yaml down -v
-docker compose --env-file .env -f stacks/signoz/compose.yaml down -v
-docker compose --env-file .env -f compose.yaml up -d
-```
-
-This deletes local Docker volumes for these stacks. Remove `-v` from each `down` command when preserving data becomes important.
 
 ## Access Model
 
@@ -214,13 +181,9 @@ Stop Ops Board while preserving volumes:
 docker compose --env-file .env -f compose.yaml down
 ```
 
-Reset Ops Board and wipe its named volumes:
-
-```bash
-docker compose --env-file .env -f compose.yaml down -v
-```
-
-Config backup and restore scripts protect allowlisted non-secret repo config and docs. Stack data backup jobs are still future work:
+Do not use `down -v` to update or troubleshoot HP-15. It deletes persistent
+data. The legacy PowerShell commands below cover allowlisted, non-secret
+configuration and docs only, not running service data:
 
 ```powershell
 .\scripts\backup.ps1

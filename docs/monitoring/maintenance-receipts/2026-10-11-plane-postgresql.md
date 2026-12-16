@@ -6,6 +6,8 @@
 The owner requested committing/pushing the existing maintenance work, then kicking
 off Plane. Commit `e0fbed0` was pushed and HP-15 fast-forwarded before this test.
 This receipt does not accept the complete Plane application/dependency release.
+Subsequent application checks and eleven-volume full-family recovery are recorded
+in the [application receipt](2026-10-11-plane-postgresql-application.md).
 
 Live readback still selects Plane v1.3.1, PostgreSQL 15.7, Valkey 7.2.11,
 RabbitMQ 3.13.6 and the original pinned MinIO bytes. Unrelated/live containers
@@ -104,17 +106,18 @@ All twelve Plane release/configuration tests and `git diff --check` passed after
 the kickoff documentation update.
 
 Restricted successful audit root:
-`/home/wjmao/ops-board-maintenance/plane-kickoff-20261011T040900Z`.
+`~/ops-board-maintenance/plane-kickoff-20261011T040900Z`.
 Its `result.json` completed at `2026-10-11T04:13:57Z`; `pg19/cold/result.json`
 records the candidate's own PostgreSQL-only recovery proof.
 
 ## Remaining Gates
 
-Next is the complete restored Plane family against the patched database, including
-normal existing-account access, queries, workspace/work-item behavior and upload
-flows, then full-family recovery. This turn did not retest browser login or run
-Plane on the patched database. Cache, application, storage and broker stages remain
-separate. No live Plane cutover occurred.
+At this database-only checkpoint, the next gate was the complete restored Plane
+family against the patched database, then full-family recovery. The subsequent
+[application receipt](2026-10-11-plane-postgresql-application.md) records that
+scoped continuation. This original checkpoint did not retest browser login or run
+Plane on the patched database. Live promotion and separate cache, application,
+storage and broker stages remain pending. No live Plane cutover occurred.
 
 The existing empty-browser-MIME text-file upload limitation remains documented,
 unfixed and unwaived; `application_rehearsal_passed` remains false. A successful

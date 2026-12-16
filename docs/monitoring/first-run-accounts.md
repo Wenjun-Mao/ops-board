@@ -2,14 +2,36 @@
 
 Ops Board automates Uptime Kuma first-run setup, core monitor creation, and Git-managed project-monitor reconciliation. SigNoz and Plane first admin/workspace setup remain manual for v1 by decision in `docs/adr/003-first-run-account-boundary.md`.
 
-Use this runbook after the stack is running on HP-15:
+For a **completely fresh stack** on HP-15, use Bash from the repository root
+with Docker Compose, Python 3.12 or newer, `uv` and the
+[approved Plane backend image](../../stacks/plane/maintenance/backend-patch/README.md)
+already available. The image is local, not supplied by a Git clone. The block
+checks for it before starting services and stops on the first failed command.
 
 ```bash
-./scripts/init-local-config.sh --host hp-15
-docker compose --env-file .env -f compose.yaml up -d
-./scripts/bootstrap-uptime-kuma.sh
-./scripts/smoke-day1.sh --skip-onboarding
+(
+  set -euo pipefail
+  ./scripts/init-local-config.sh --host hp-15
+  dc=(docker compose --env-file .env -f compose.yaml)
+  backend=$("${dc[@]}" --profile manual-jobs config --format json |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["migrator"]["image"])')
+  docker image inspect --format '{{.Id}}' "$backend"
+  "${dc[@]}" up -d --no-deps plane-db plane-redis plane-mq plane-minio
+  "${dc[@]}" --profile manual-jobs up --no-deps --pull never --exit-code-from migrator migrator
+  "${dc[@]}" up -d
+  ./scripts/smoke-day1.sh --skip-onboarding
+)
 ```
+
+The attached `migrator` command must exit successfully; do not continue on an
+error. It is required once for an empty database, not part of ordinary restarts.
+The smoke script runs the locked Kuma bootstrap. If only the smoke fails,
+retry `./scripts/smoke-day1.sh --skip-onboarding` after fixing the failure,
+not the entire block.
+
+After a **Plane-only reset**, skip the full-stack commands above and go directly
+to [Plane Workspace Setup](#plane-workspace-setup). Existing secrets, SigNoz
+accounts and Kuma monitors do not need to be regenerated or bootstrapped.
 
 ## Safety Rules
 
@@ -45,13 +67,21 @@ The Day-1 smoke does not require SigNoz UI credentials. It proves ingestion by s
 
 ## Plane Workspace Setup
 
-Open Plane from a tailnet device:
+On a fresh Plane instance, open its administrator setup from a tailnet device:
 
 ```text
-http://hp-15:8082
+http://hp-15:8082/god-mode/
 ```
 
-On a fresh volume, Plane should show account or workspace setup. Create or log into the local account, then create the workspace:
+1. On **Setup your Plane Instance**, enter your first name, last name, email and
+   company name, then set and confirm a password stored in your password manager.
+2. Uncheck **Allow Plane to anonymously collect usage events**.
+3. Select **Continue** to complete instance administrator setup.
+4. Open [Plane](http://hp-15:8082/), sign in using that account if prompted, and
+   create the workspace named below. Use `ops-board` as its URL slug when asked.
+
+A reset removes the previous Plane account; its old session or login is not
+preserved. SigNoz and Kuma accounts are separate and unaffected by a Plane-only reset.
 
 ```text
 Ops Board

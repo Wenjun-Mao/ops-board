@@ -275,6 +275,7 @@ class CLIWorkflowTests(unittest.TestCase):
             def docker(*args):
                 return {"Architecture": "x86_64"} if args[0] == "info" else [{"Id": IMAGE, "Architecture": "amd64", "Os": "linux"}]
             with patch("restore.run", side_effect=call), patch("restore.docker_json", side_effect=docker), \
+                 patch("restore.network_preflight", return_value={"subnet": "172.16.240.0/24", "ipam": {"driver": "default", "config": [{"subnet": "172.16.240.0/24"}]}}), \
                  patch("restore.helper"), patch("restore.helper_run", side_effect=MaintenanceError("injected restore failure")):
                 with self.assertRaises(MaintenanceError):
                     restore.restore(bundle, target, "ops-board-rehearsal-t", "uptime-kuma", "root", 70)

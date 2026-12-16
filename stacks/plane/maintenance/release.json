@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "status": "prepared-not-deployed",
+  "schema_version": 2,
+  "status": "partially-deployed-owner-acceptance-pending",
   "project": "ops-board",
   "official_assets": {
     "docker-compose.yml": {
@@ -19,6 +19,44 @@
     "PLANE_RABBITMQ_VERSION": "3.13.6-management-alpine",
     "PLANE_STORAGE_IMAGE": "quay.io/minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e"
   },
+  "current_defaults": {
+    "APP_RELEASE": "v1.4.2",
+    "PLANE_BACKEND_IMAGE": "sha256:56f9b3452d90b719aecf094639110ff120345e85519a50bffa0fa7a5757594ad",
+    "PLANE_POSTGRES_VERSION": "15.19-alpine",
+    "PLANE_VALKEY_VERSION": "7.2.14-alpine",
+    "PLANE_RABBITMQ_VERSION": "4.2.9-management-alpine",
+    "PLANE_STORAGE_IMAGE": "pgsty/silo:RELEASE.2026-09-16T00-00-00Z"
+  },
+  "technically_accepted_stages": [
+    {
+      "id": "3-db",
+      "image_id": "sha256:319d040b5d68e3e5b98a238f0b5d375b4b4d9c5b3a6a9afb0308a8bcf0de72a5",
+      "root_checkpoint_sha256": "6401325ad1b91f7defe68b3f43e129f58072e3794c835c07400b819c15399f5f",
+      "receipt": "docs/monitoring/maintenance-receipts/2026-10-12-plane-live-postgresql.md",
+      "owner_acceptance_pending": true
+    },
+    {
+      "id": "3-cache",
+      "image_id": "sha256:7ba307602b551e4d72af2604b562fa84d3d4d1f9d4d162bd7f81af7bc824c23d",
+      "root_checkpoint_sha256": "403ec21d5eb7c984e6a6a77903102eabb83e937c2f2845c3bf333b8c47edcea2",
+      "receipt": "docs/monitoring/maintenance-receipts/2026-10-12-plane-live-valkey.md",
+      "owner_acceptance_pending": true
+    },
+    {
+      "id": "4-app",
+      "image_id": "sha256:56f9b3452d90b719aecf094639110ff120345e85519a50bffa0fa7a5757594ad",
+      "root_checkpoint_sha256": "6f5b5be3dc73e64d622f5112679c5829181f2cba441ad6714b93cdb844257164",
+      "receipt": "docs/monitoring/maintenance-receipts/2026-10-12-plane-live-application.md",
+      "owner_acceptance_pending": true
+    },
+    {
+      "id": "5-storage",
+      "image_id": "sha256:983b34aec255b1ef414506989ec0106b319aef815a4f6fbaddd57e4d2bf2494f",
+      "root_checkpoint_sha256": "3b22bd52e93b8696544df90f223da00028e3568fb23d090e105330747f427670",
+      "receipt": "docs/monitoring/maintenance-receipts/2026-10-12-plane-live-storage.md",
+      "owner_acceptance_pending": true
+    }
+  ],
   "observations_not_defaults": {
     "rabbit_hostname": "3bb3429c1ce3",
     "rabbit_node": "rabbit@3bb3429c1ce3",
@@ -64,13 +102,17 @@
       "versions": {"PLANE_RABBITMQ_TARGET_VERSION": "4.2.9-management-alpine"},
       "services": ["plane-mq"],
       "gate": "supported flags/Erlang transition, preserved node, cookie, queues/messages"
-    },
+    }
+  ],
+  "deferred_stages": [
     {
       "id": "6-rabbit-final",
       "overlay": "stage6-rabbit.yaml",
       "versions": {"PLANE_RABBITMQ_TARGET_VERSION": "4.3.6-management-alpine"},
       "services": ["plane-mq"],
-      "gate": "accepted bridge and flags, preserved identity, real Celery publish/ack"
+      "gate": "maintained Plane client must support broker queue declarations; fresh integrated qualification required",
+      "reason": "4.3 denies the transient non-exclusive control queues used by the pinned Celery client",
+      "decision": "docs/adr/020-plane-rabbitmq-42-release-target.md"
     }
   ]
 }

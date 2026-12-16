@@ -316,6 +316,7 @@ class StageCheckpointTests(unittest.TestCase):
         target = self.parent / "fresh"
         commands = []
         with patch("restore.validate_target"), patch("restore.run", side_effect=lambda args, **kw: commands.append(args) or ""), \
+             patch("restore.network_preflight", return_value={"subnet": "172.16.240.0/24", "ipam": {"driver": "default", "config": [{"subnet": "172.16.240.0/24"}]}}), \
              patch("restore.docker_json", return_value=[{"Id": workflows.IMAGE, "Architecture": "amd64", "Os": "linux"}]), \
              patch("restore.helper"), patch("restore.helper_run"):
             restore.restore(bundle, target, "ops-board-rehearsal-stage", "signoz", "root", 70)
