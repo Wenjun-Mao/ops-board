@@ -1,0 +1,3 @@
+# Single opt-in. Only the alias leaves Kuma. Timing belongs in monitors.yaml.
+- id: spark-h3-gateway
+  alias: Media gateway

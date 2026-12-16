@@ -47,7 +47,7 @@ bootstrap_project="$repo_root/stacks/uptime-kuma/bootstrap"
 bootstrap_script="$bootstrap_project/bootstrap.py"
 [[ -f "$bootstrap_script" ]] || ops_die "Missing Uptime Kuma bootstrap helper: $bootstrap_script"
 
-cmd=(uv run --project "$bootstrap_project" python "$bootstrap_script")
+cmd=(uv run --locked --project "$bootstrap_project" python "$bootstrap_script")
 if [[ -n "$config_path" ]]; then
   cmd+=(--config "$config_path")
 fi

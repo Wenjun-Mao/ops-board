@@ -32,18 +32,11 @@ Homepage should link to:
 
 ## Fresh Local Setup
 
-From a clean checkout or after an intentional reset:
-
-```bash
-./scripts/init-local-config.sh --host hp-15
-docker compose --env-file .env -f compose.yaml up -d
-./scripts/bootstrap-uptime-kuma.sh
-./scripts/smoke-day1.sh --skip-onboarding
-```
-
-Use `./scripts/init-local-config.sh --host hp-15 --force` only when intentionally recreating ignored local config and rotating local secrets.
-
-Uptime Kuma is bootstrapped by code. SigNoz and Plane first admin/workspace setup remain manual for v1; keep those credentials outside the repo. Use `docs/monitoring/first-run-accounts.md` for the SigNoz and Plane setup checklist.
+For an empty deployment, follow [First-Run Accounts](first-run-accounts.md).
+It includes Plane's one-time initialization, automated Kuma setup and manual
+SigNoz and Plane account creation. A fresh checkout alone does not mean the
+database is empty. For a running board, use `./scripts/verify-stack.sh --stack ops-board --context root`
+on the host instead.
 
 ## Which Tool To Use
 
@@ -81,11 +74,19 @@ The colleague owns target code and endpoint availability. The Ops Board maintain
 
 ## Common Workflow: Service Looks Down
 
+**Maintainer/admin:** A Telegram alert for **Media gateway** means
+**Spark H3 Gateway**. Open [Uptime Kuma](http://hp-15:3001/dashboard)
+and select that monitor for the time and error. DOWN follows six
+consecutive failures; RECOVERED means the next successful check.
+There are no repeat reminders. Other monitors are dashboard-only.
+Use [the alert runbook](../../stacks/uptime-kuma/README.md#telegram-alerts-maintainer-only)
+for planned downtime, troubleshooting and rollback.
+
 1. Open Homepage.
 2. Open Uptime Kuma.
 3. Check the monitor status and last failure time.
-4. Open SigNoz and filter by `service.name`.
-5. Look for recent traces, errors, and logs around the failure time.
+4. For a health-only project, check the endpoint from HP-15 and ask the service owner for logs.
+5. If the project also sends telemetry, filter SigNoz by `service.name` around the failure time.
 6. If work is needed, create or update a Plane issue.
 
 ## Common Workflow: Job Failed Or Did Not Run

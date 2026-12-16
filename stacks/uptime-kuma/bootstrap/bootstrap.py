@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import socketio
 import yaml
+from maintenance_lock import maintenance_lock
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from tenacity import (
@@ -582,7 +583,8 @@ def main(argv: list[str] | None = None) -> int:
         settings.bootstrap_config = args.config
 
     try:
-        bootstrap(settings, skip_optional=args.skip_optional)
+        with maintenance_lock(settings.repo_root):
+            bootstrap(settings, skip_optional=args.skip_optional)
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

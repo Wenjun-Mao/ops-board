@@ -26,6 +26,7 @@ project_monitors:
     name: Spark H3 Gateway
     url: http://100.64.35.71:8090/health
     accepted_statuscodes: ["200-299"]
+    max_retries: 5
 ```
 
 `id` is a unique, stable lowercase kebab-case key. It is not a display label; do not change it just because the service name changes. `name` is the label shown in Uptime Kuma and may be renamed safely. `url` must begin with `http://` or `https://` and must be reachable from the Uptime Kuma container on the Ops Board host.
@@ -43,6 +44,13 @@ Optional settings are all Git-managed:
 | `verify_tls` | `true` | Keep TLS certificate verification enabled for HTTPS monitors. |
 
 The current registry supports anonymous `GET` health checks. Do not put credentials, authorization headers, or notification-provider secrets in this file. Add an authenticated check only through a later secrets-backed design.
+
+Spark explicitly overrides the zero-retry default. The initial failure and
+four further failures stay pending. The fifth retry (sixth consecutive
+failure) marks it DOWN, roughly five minutes after the first failure.
+Timing affects the dashboard as well as notifications. Recovery before
+DOWN stays silent. Only the [separate Telegram opt-in](../README.md#telegram-alerts-maintainer-only)
+enables phone alerts; copying the retry count does not.
 
 ## Reconciliation Rules
 

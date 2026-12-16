@@ -41,6 +41,18 @@ Rotating `secrets/signoz_jwt_secret` can invalidate existing SigNoz tokens or se
 
 ## bootstrap-uptime-kuma.sh
 
+Both Kuma wrappers use `uv run --locked` and the committed
+`stacks/uptime-kuma/bootstrap/uv.lock`. From the repo root, validate or install
+the pinned dependencies without contacting Kuma:
+
+```bash
+uv lock --check --project stacks/uptime-kuma/bootstrap
+uv sync --locked --project stacks/uptime-kuma/bootstrap
+```
+
+For an intentional dependency change, update the lock with `uv lock --project stacks/uptime-kuma/bootstrap`,
+review its diff, run the bootstrap tests and commit the manifest and lock together.
+
 Bootstraps Uptime Kuma after the container is running:
 
 - creates the first local admin user when setup is needed
@@ -59,6 +71,21 @@ The script reads the username from `.env` and the password from `secrets/uptime_
 Project monitors live under `project_monitors` in the registry. They stay in the private Uptime Kuma dashboard and are intentionally excluded from the core `ops-board` status page and Homepage widget. Re-running bootstrap updates registry-owned project monitors but never deletes removed entries or adopts manually created monitors.
 
 If Uptime Kuma is already initialized from a manual setup, the bootstrap cannot create a new first admin user. Set `UPTIME_KUMA_ADMIN_USERNAME` and `UPTIME_KUMA_ADMIN_PASSWORD_FILE` to match the existing local admin account, or reset the Uptime Kuma volume before using the first-run bootstrap path.
+
+## kuma-alerts.sh
+
+Run on HP-15, after [pairing and reviewing the opt-in](../stacks/uptime-kuma/README.md#telegram-alerts-maintainer-only).
+This is independent of first-run bootstrap. It contacts only local Kuma.
+
+```bash
+./scripts/kuma-alerts.sh             # preview only
+./scripts/kuma-alerts.sh apply       # after backup and approval
+./scripts/kuma-alerts.sh preview     # expect no changes
+```
+
+The default is a live, read-only comparison. Neither preview nor apply
+sends a test. Use the documented `preview-detach` and `detach` procedure
+to undo the binding. Never pass a token or chat ID as an argument.
 
 ## smoke-day1.sh
 
@@ -206,7 +233,8 @@ The restore script does not restore local secret files or Docker volume data.
 
 ## Direct Docker Compose Commands
 
-Start Ops Board:
+Start an already initialized Ops Board. For a new installation, follow
+[First-Run Accounts](../docs/monitoring/first-run-accounts.md) first:
 
 ```bash
 docker compose --env-file .env -f compose.yaml up -d
@@ -224,11 +252,8 @@ Stop Ops Board while preserving volumes:
 docker compose --env-file .env -f compose.yaml down
 ```
 
-Reset Ops Board and wipe named volumes:
-
-```bash
-docker compose --env-file .env -f compose.yaml down -v
-```
+Do not add `-v` on HP-15. For disposable environments use the
+[project-scoped cleanup procedure](maintenance/README.md) instead.
 
 ## PowerShell Compatibility
 

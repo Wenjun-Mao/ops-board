@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-work_root=""
+work_root="$(mktemp -d)"
 
 fail() {
   printf 'FAIL: %s\n' "$*" >&2
@@ -40,7 +40,8 @@ assert_env_value() {
 }
 
 copy_repo_to_temp() {
-  work_root="$(mktemp -d)"
+  local copy
+  copy="$(mktemp -d "$work_root/copy.XXXXXXXX")"
   tar \
     --exclude='.git' \
     --exclude='.env' \
@@ -50,8 +51,8 @@ copy_repo_to_temp() {
     --exclude='.venv' \
     --exclude='.pytest_cache' \
     -C "$repo_root" \
-    -cf - . | tar -C "$work_root" -xf -
-  printf '%s\n' "$work_root"
+    -cf - . | tar -C "$copy" -xf -
+  printf '%s\n' "$copy"
 }
 
 cleanup() {
@@ -65,6 +66,7 @@ test_scripts_exist_and_parse() {
   local scripts=(
     scripts/init-local-config.sh
     scripts/bootstrap-uptime-kuma.sh
+    scripts/kuma-alerts.sh
     scripts/status.sh
     scripts/update-stack.sh
     scripts/smoke-day1.sh
@@ -89,7 +91,9 @@ test_init_local_config_generates_hp15_config() {
   local temp_repo
   temp_repo="$(copy_repo_to_temp)"
 
-  (cd "$temp_repo" && ./scripts/init-local-config.sh --host hp-15)
+  local output
+  output="$(cd "$temp_repo" && ./scripts/init-local-config.sh --host hp-15)"
+  grep -Fq 'docs/monitoring/first-run-accounts.md' <<<"$output" || fail "Missing first-run guidance"
 
   assert_file "$temp_repo/.env"
   assert_file "$temp_repo/stacks/plane/plane.env"
@@ -112,6 +116,31 @@ test_init_local_config_generates_hp15_config() {
   assert_env_value "$temp_repo/stacks/plane/plane.env" "APP_DOMAIN" "hp-15"
   assert_env_value "$temp_repo/stacks/plane/plane.env" "WEB_URL" "http://hp-15:8082"
   assert_env_value "$temp_repo/stacks/plane/plane.env" "CORS_ALLOWED_ORIGINS" "http://hp-15:8082"
+
+  if docker compose version >/dev/null 2>&1; then
+    (
+      cd "$temp_repo"
+      local dc=(docker compose --env-file .env -f compose.yaml)
+      local services
+      services="$("${dc[@]}" config --services)"
+      if grep -Fxq migrator <<<"$services"; then
+        fail "Ordinary startup must exclude Plane initialization"
+      fi
+      "${dc[@]}" --profile manual-jobs config --format json | python3 -c '
+import json
+import sys
+
+services = json.load(sys.stdin)["services"]
+with open("stacks/plane/maintenance/release.json") as manifest:
+    pins = json.load(manifest)["current_defaults"]
+for role in ("api", "migrator", "worker", "beat-worker"):
+    if services[role]["image"] != pins["PLANE_BACKEND_IMAGE"]:
+        sys.exit(f"Unexpected backend for {role}")
+if services["uptime-kuma"]["image"] != "louislam/uptime-kuma:2.5.5":
+    sys.exit("Unexpected Kuma release")
+'
+    )
+  fi
 }
 
 test_init_local_config_keeps_and_rotates_secrets() {
@@ -152,7 +181,9 @@ test_compose_wrappers_support_help_and_dry_run() {
 
   local bootstrap_output
   bootstrap_output="$("$repo_root/scripts/bootstrap-uptime-kuma.sh" --dry-run)"
-  grep -Fq "uv run --project" <<<"$bootstrap_output" || fail "bootstrap dry-run did not include uv"
+  grep -Fq "uv run --locked --project" <<<"$bootstrap_output" || fail "bootstrap requires locked dependencies"
+  assert_file "$repo_root/stacks/uptime-kuma/bootstrap/uv.lock"
+  assert_contains "$repo_root/scripts/kuma-alerts.sh" "uv run --locked --project"
 }
 
 test_smoke_supports_help_and_dry_run() {

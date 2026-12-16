@@ -47,7 +47,11 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
-/stacks/uptime-kuma/bootstrap/uv.lock
+
+# Local consultation materials and cross-host planning, not public runbooks.
+/docs/monitoring/2026-12-14-ntfy-ios-deep-research.txt
+/docs/monitoring/2026-12-14-ntfy-ios-delivery-review.md
+/docs/superpowers/plans/2026-12-14-ops-board-ntfy-and-operations.md
 
 # OS/editor files
 .DS_Store

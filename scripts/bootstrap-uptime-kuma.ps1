@@ -53,6 +53,7 @@ if (-not (Test-Path -LiteralPath $bootstrapScript)) {
 
 $uvArgs = @(
     "run",
+    "--locked",
     "--project",
     $bootstrapProject,
     "python",
