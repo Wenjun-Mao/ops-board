@@ -6,7 +6,7 @@ services:
     container_name: homepage
     restart: unless-stopped
     ports:
-      - "0.0.0.0:${HOMEPAGE_PORT:-3000}:3000"
+      - "${OPS_BOARD_TAILNET_IP:-0.0.0.0}:${HOMEPAGE_PORT:-3000}:3000"
     volumes:
       - ./config:/app/config
     environment:

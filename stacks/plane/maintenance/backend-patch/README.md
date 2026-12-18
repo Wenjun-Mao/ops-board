@@ -9,7 +9,12 @@ records real upload, policy denial, task, restart and cold-recovery evidence.
 The [live receipt](../../../../docs/monitoring/maintenance-receipts/2026-10-12-plane-live-application.md)
 records the current eleven-volume recovery and unchanged-credential rollout.
 
-Normal deployment selects the approved local image ID
+For **ARM64**, follow [ARM64 preparation](../../../../scripts/maintenance/arm64.md).
+Build natively against the reviewed ARM64 base, not the HP-15 archive.
+The generated selector uses the exact derived ID for all four roles. A
+passing build is not a substitute for a browser attachment round trip.
+
+The HP-15 AMD64 deployment selects the approved local image ID
 `sha256:56f9b3452d90b719aecf094639110ff120345e85519a50bffa0fa7a5757594ad`
 for all four backend roles. `APP_RELEASE` selects the other five application
 images; it does not silently retarget this patch. The exact local artifact must

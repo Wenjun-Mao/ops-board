@@ -7,12 +7,17 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_dir/lib/ops-board.sh"
 
 repo_root="$(ops_repo_root_from_script_dir "$script_dir")"
+if [[ "${1:-}" == "--arm64" ]]; then
+  shift
+  exec python3 -B "$script_dir/maintenance/arm_prepare.py" "$@"
+fi
 force=0
 host_name="localhost"
 
 usage() {
   cat <<'EOF'
 Usage: ./scripts/init-local-config.sh [--host HOSTNAME] [--force]
+       ./scripts/init-local-config.sh --arm64 [preview|pull|prepare|check] [--mount PATH]
 
 Creates ignored local runtime config:
   .env
@@ -60,6 +65,10 @@ secrets_dir="$repo_root/secrets"
 plane_stack_dir="$repo_root/stacks/plane"
 plane_env_example="$plane_stack_dir/plane.env.example"
 plane_env_file="$plane_stack_dir/plane.env"
+
+if [[ -f "$env_file" ]] && grep -Eq '^(OPS_BOARD_MODE|OPS_BOARD_TAILNET_IP|OPS_BOARD_DATA_MOUNT)=|^COMPOSE_FILE=.*compose\.arm64\.yaml' "$env_file"; then
+  ops_die "Refusing to reset an ARM checkout. See scripts/maintenance/arm64.md."
+fi
 
 [[ -f "$env_example" ]] || ops_die "Missing .env.example at $env_example"
 [[ -f "$plane_env_example" ]] || ops_die "Missing Plane env example at $plane_env_example"

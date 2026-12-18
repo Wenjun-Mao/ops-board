@@ -44,6 +44,8 @@ def main():
     if args.recovery_subnet and args.operation != "restore":
         raise MaintenanceError("--recovery-subnet is allowed only for isolated restore")
     deployment = Deployment(root, args.stack, args.context, args.compose_overlay)
+    if getattr(deployment, "arm64", False) and args.operation not in {"status", "verify"}:
+        raise MaintenanceError("Historical cold migrations/updates are not qualified for ARM; use the ARM runbook")
     backup_root = outside_repo(args.backup_root or env_value(root, "OPS_BOARD_BACKUP_ROOT", str(Path.home() / "ops-board-backups")), root)
     if args.operation == "restore" and not all([args.backup, args.target, args.project]):
         raise MaintenanceError("Restore requires --backup, --target, and --project")

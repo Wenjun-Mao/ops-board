@@ -13,7 +13,7 @@ private/Tailscale or public HTTPS reachability
 expected successful HTTP status range
 ```
 
-The target owner verifies the endpoint from a relevant reachable machine. The Ops Board maintainer/admin then validates it from the Uptime Kuma container, registers it in `stacks/uptime-kuma/bootstrap/monitors.yaml`, runs `./scripts/bootstrap-uptime-kuma.sh`, and verifies it is Up in the private Uptime Kuma dashboard.
+The target owner verifies the endpoint from a relevant reachable machine. The Ops Board maintainer/admin then validates it from the Uptime Kuma container, takes a verified backup, registers it in `stacks/uptime-kuma/bootstrap/monitors.yaml`, runs `./scripts/bootstrap-uptime-kuma.sh` from `/mnt/projects/ops-board` on OCI only, and verifies it is Up in the private Uptime Kuma dashboard.
 
 Do not create or edit a Uptime Kuma monitor from a target-project session unless the user explicitly says that session is acting as the Ops Board maintainer/admin. Do not expose Ops Board dashboards because a target health URL is public.
 
@@ -33,13 +33,13 @@ The registry owns its marked monitor's name, URL, enabled state, expected status
 
 Use this tier only when traces/logs are useful or when a one-shot job needs execution evidence. A cron job with no health endpoint cannot be meaningfully proven healthy by the agentless HTTP path alone.
 
-Before editing code, run this from the target runtime host when it is not `hp-15`:
+Before editing code, run this in the target runtime, including inside a container where relevant:
 
 ```bash
-curl -fsS --max-time 20 http://hp-15:13133/
+curl -fsS --max-time 20 http://oci-arm:13133/
 ```
 
-If it fails, report the network issue before installing a dependency or changing application code. `localhost` means the target's own host; use `http://hp-15:4318` for OTLP from another tailnet machine.
+If it fails, report the network issue before installing a dependency or changing application code. Set `http://oci-arm:4318` explicitly, even on OCI. The collector does not bind loopback. For existing integrations, check for endpoint overrides and verify fresh data in [SigNoz](http://oci-arm:8080) after deployment.
 
 ### Python Integration
 
@@ -66,16 +66,18 @@ runtime:
   tailscale_host: billing-host.tailnet-name.ts.net
 
 ops_board:
-  otlp_endpoint: http://hp-15:4318
+  otlp_endpoint: http://oci-arm:4318
 ```
 
 Real telemetry onboarding replaces package defaults with a stable service identity. Use short labels such as `local`, `dev`, `test`, `staging`, or `prod`; `environment` is a convention, not a closed enum. Find `tailscale_host` in the Tailscale app or Machines page. Leave it unset if no reliable MagicDNS name exists.
 
-Validate from the same directory and environment used to start the target:
+From the same directory and environment used to start the service, check the effective identity and destination:
 
 ```bash
-uv run python -c "from ops_board_observe import load_settings; print(load_settings().service_name)"
+uv run python -c "from ops_board_observe import load_settings; s = load_settings(); print(s.service_name, s.otlp_endpoint == 'http://oci-arm:4318')"
 ```
+
+Expect your service name and `True`. If you see `False`, check for an old environment variable or mounted secret overriding the YAML before testing export.
 
 For a job:
 
@@ -119,7 +121,7 @@ OPS_BOARD_OWNER=data-team
 OPS_BOARD_VERSION=0.1.0
 OPS_BOARD_RUNTIME_HOST=billing-host
 OPS_BOARD_TAILSCALE_HOST=billing-host.tailnet-name.ts.net
-OPS_BOARD_OTLP_ENDPOINT=http://hp-15:4318
+OPS_BOARD_OTLP_ENDPOINT=http://oci-arm:4318
 ```
 
 ## Validation And Handoff

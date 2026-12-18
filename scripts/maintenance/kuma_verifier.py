@@ -3,13 +3,14 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import platform
 import secrets
 import socket
 import time
 
 import cleanup
 from common import MaintenanceError, docker_json, run, write_json
-from kuma_bundle import IMAGE, require
+from kuma_bundle import ARM_IMAGE, DIGEST, IMAGE as AMD_IMAGE, require
 from kuma_database import Database, TEST_SOCKET
 
 # Only this shell and the DB server run; no app entrypoint or application healthcheck.
@@ -23,6 +24,8 @@ exec /usr/sbin/mariadbd --no-defaults --datadir=/tmp/db --socket=/tmp/kuma.sock 
     --innodb-buffer-pool-size=64M --innodb-log-file-size=32M --max-connections=8
 """
 SERVICE = "restore-db"
+# Never use the source manifest to choose an executable on the restore host.
+IMAGE = ARM_IMAGE if platform.machine() in {"aarch64", "arm64"} else AMD_IMAGE
 
 
 def preflight():
@@ -32,8 +35,13 @@ def preflight():
         endpoint = docker_json("context", "inspect")[0]["Endpoints"]["docker"]["Host"]
     require(endpoint.startswith("unix://") and info["Name"] == socket.gethostname()
             and info["OSType"] == "linux", "Online Kuma backup requires the local Linux Docker Engine")
+    architectures = {"aarch64": "arm64", "arm64": "arm64", "amd64": "amd64", "x86_64": "amd64"}
+    arch = architectures.get(info["Architecture"])
+    require(arch and arch == architectures.get(platform.machine()),
+            "Kuma verification requires a reviewed native engine architecture")
     image = docker_json("image", "inspect", IMAGE)[0]
-    require(image["Id"] == IMAGE and not image["Config"].get("Volumes"),
+    require(image["Id"] == IMAGE and image["Os"] == "linux" and image["Architecture"] == arch
+            and DIGEST in (image.get("RepoDigests") or []) and not image["Config"].get("Volumes"),
             "Reviewed Kuma image missing or declares unexpected persistent volumes")
     meminfo = Path("/proc/meminfo").read_text().splitlines()
     available = next(int(line.split()[1]) for line in meminfo if line.startswith("MemAvailable:"))

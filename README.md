@@ -16,7 +16,7 @@ The repo is organized as independent Docker Compose stacks. Tailscale is the fir
 
 The root `compose.yaml` is the normal full-board entrypoint. It uses Docker Compose `include` to pull in the per-stack Compose files, so `stacks/signoz/compose.yaml`, `stacks/uptime-kuma/compose.yaml`, `stacks/homepage/compose.yaml`, and `stacks/plane/compose.yaml` remain the source of truth for their services.
 
-The core rollout is active: start SigNoz first, Uptime Kuma second, Homepage third, and Plane last.
+The live ARM64 deployment uses the root file **and** `compose.arm64.yaml` through the generated `COMPOSE_FILE`. Do not start it with just `-f compose.yaml`.
 
 ## Layout
 
@@ -83,29 +83,43 @@ ops-board/
 
 ## Quick Start
 
-**New Linux deployment:** follow [First-Run Accounts](docs/monitoring/first-run-accounts.md)
+**Live board on OCI (Tailscale required):** [Homepage](http://oci-arm:3002) |
+[Uptime Kuma](http://oci-arm:3001/dashboard) |
+[SigNoz](http://oci-arm:8080) | [Plane](http://oci-arm:8082/ops-board/).
+Homepage uses **3002**; port 3000 belongs to Grafana. Use your existing
+Kuma login. The [status page](http://oci-arm:3001/status/ops-board) shows
+only the platform; open the dashboard for project monitors.
+
+OCI is the only active monitor and Telegram sender since the
+[December 18 transfer](docs/monitoring/maintenance-receipts/2026-12-18-kuma-cutover.md).
+HP-15 is a rollback copy with all checks paused. **Do not resume monitors,
+run bootstrap or run Day-1 smoke on HP-15.** For telemetry, configure
+`http://oci-arm:4318` explicitly. Existing senders do not move automatically;
+follow the [onboarding guide](docs/onboarding/human-guide.md).
+
+For [routine checks](scripts/maintenance/arm64.md#check-the-running-oci-services),
+SSH to OCI as the checkout owner and run:
+
+```bash
+cd /mnt/projects/ops-board
+./scripts/smoke-day1.sh
+./scripts/kuma-alerts.sh preview
+```
+
+Before editing monitors or alerts, run [a verified backup](scripts/maintenance/kuma-online.md)
+with `./scripts/backup-kuma.sh create` on OCI.
+
+**New Linux ARM64 host:** follow [ARM64 preparation](scripts/maintenance/arm64.md#prepare-a-separate-checkout).
+This path requires a verified Kuma restore, not a new Kuma account.
+
+**New Linux AMD64 deployment:** follow [First-Run Accounts](docs/monitoring/first-run-accounts.md)
 from the repository root. It covers local config, the required Plane backend
 image, one-time database initialization, Kuma bootstrap and the two manual
 account setups. A plain Compose start skips Plane's initialization job.
 
-**Existing HP-15 deployment:** check the running stack without changing
-containers, credentials or monitors:
-
-```bash
-./scripts/verify-stack.sh --stack ops-board --context root
-```
-
-Open Homepage:
-
-```text
-http://hp-15:3000
-```
-
-Use `localhost` only from a shell or browser running directly on the deployment host. From other tailnet devices, use the host's MagicDNS name:
-
-```text
-http://<tailscale-hostname>:3000
-```
+**HP-15 fallback only:** for passive readiness, use
+`./scripts/verify-stack.sh --stack ops-board --context root` there.
+Readiness does not mean its monitors should be active.
 
 ## Access Model
 
@@ -142,11 +156,12 @@ secrets/plane_rabbitmq_password
 secrets/plane_minio_password
 ```
 
-Both `.env` and secret files are ignored by Git. Regenerate them with `./scripts/init-local-config.sh --host hp-15 --force` only when you intentionally want to overwrite local settings and rotate local stack secrets.
+Both `.env` and secret files are ignored by Git. Never use `--force` to regenerate the live or rollback configuration.
 
 ## Stack Commands
 
-See `scripts/README.md` for the full script reference.
+These examples are for **separate AMD64 deployments only**, not OCI or
+HP-15. See [Scripts](scripts/README.md) for the full script reference.
 
 Show Ops Board status:
 
@@ -164,7 +179,7 @@ Select a service group within the root `ops-board` project (the default context)
 ```
 
 For intentionally standalone installations, add `--context standalone` and a named
-stack. Never use that context to maintain HP-15's aggregated deployment.
+stack. Never use that context to maintain an aggregated deployment.
 
 Generic pull/check (retains existing containers; not a release migration):
 
@@ -173,9 +188,6 @@ Generic pull/check (retains existing containers; not a release migration):
 ```
 
 Changed images or stopped writers are refused; `--remove-orphans` is unsupported.
-For [online Uptime Kuma backups](scripts/maintenance/kuma-online.md), run
-`./scripts/backup-kuma.sh create` on HP-15. Each run tests a private restore
-before retiring older verified generations. It does not stop Kuma.
 
 For scoped cold backups, fresh isolated restores, passive readiness and reviewed
 release stages, see [maintenance and recovery](scripts/maintenance/README.md).
@@ -186,7 +198,7 @@ Stop Ops Board while preserving volumes:
 docker compose --env-file .env -f compose.yaml down
 ```
 
-Do not use `down -v` to update or troubleshoot HP-15. It deletes persistent
+Do not use `down -v` to update or troubleshoot a deployment. It deletes persistent
 data. The legacy PowerShell commands below cover allowlisted, non-secret
 configuration and docs only, not running service data:
 

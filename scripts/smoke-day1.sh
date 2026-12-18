@@ -137,6 +137,13 @@ wait_required_telemetry() {
 
 cd "$repo_root"
 
+if [[ -f .env ]] && grep -Eq '^(OPS_BOARD_MODE|OPS_BOARD_TAILNET_IP|OPS_BOARD_DATA_MOUNT)=|^COMPOSE_FILE=.*compose\.arm64\.yaml' .env; then
+  write_section "ARM64 passive readiness (no Kuma bootstrap or onboarding)"
+  run_checked "Checking native inputs and disk reserve" "$repo_root/scripts/init-local-config.sh" --arm64 check
+  run_checked "Checking stack including restored Kuma" "$repo_root/scripts/verify-stack.sh" --context root
+  exit 0
+fi
+
 write_section "Compose"
 run_checked "Validating root Compose config" docker compose --env-file .env -f compose.yaml config --quiet
 

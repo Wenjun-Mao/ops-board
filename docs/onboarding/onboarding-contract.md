@@ -76,7 +76,7 @@ runtime:
   country: CA
 
 ops_board:
-  otlp_endpoint: http://hp-15:4318
+  otlp_endpoint: http://oci-arm:4318
 ```
 
 Projects can instead use `OPS_BOARD_*` environment variables or Docker secret files. Configuration precedence remains: explicit function arguments, secret files, environment variables, YAML, then defaults. See ADR 005 for package runtime semantics.
@@ -90,25 +90,26 @@ Projects can instead use `OPS_BOARD_*` environment variables or Docker secret fi
 
 When one person does both roles, preserve the distinction in docs and handoffs. A target-project Codex session must not edit Ops Board monitor state unless it is explicitly acting as the maintainer/admin.
 
-## HP-15 Endpoint Conventions
+## OCI Endpoint Conventions
 
-For projects running elsewhere on the tailnet:
+Use the board's Tailscale address for all project runtimes, including the OCI host:
 
 ```text
-OTLP HTTP:         http://hp-15:4318
-SigNoz UI:         http://hp-15:8080
-Uptime Kuma:       http://hp-15:3001
-Homepage:          http://hp-15:3000
-Plane:             http://hp-15:8082
-Collector health:  http://hp-15:13133
+OTLP HTTP:         http://oci-arm:4318
+OTLP gRPC:         oci-arm:4317
+SigNoz UI:         http://oci-arm:8080
+Uptime Kuma:       http://oci-arm:3001
+Homepage:          http://oci-arm:3002
+Plane:             http://oci-arm:8082
+Collector health:  http://oci-arm:13133
 ```
 
-Use `localhost` only from code, a shell, or a browser running directly on HP-15. For a different Ops Board host, replace `hp-15` with that host's Tailscale MagicDNS name or Tailscale IP.
+Explicitly configure the HTTP base URL for the package. The collector is not published on `localhost`. If a service previously exported to HP-15, its owner must update the effective endpoint and verify new telemetry in OCI SigNoz.
 
 Before a telemetry integration changes app code, its runtime host should pass:
 
 ```bash
-curl -fsS --max-time 20 http://hp-15:13133/
+curl -fsS --max-time 20 http://oci-arm:13133/
 ```
 
 This is a collector reachability preflight, not proof of successful export.

@@ -1,0 +1,98 @@
+{
+  "uptime-kuma": {
+    "tag": "louislam/uptime-kuma:2.5.5",
+    "index": "sha256:c74379ac4509ce2d2c2633f509e67003ee2e45b6e995c5e43fc101f45a0e1fbe",
+    "manifest": "sha256:91b9ed75424d8c638124e5a04f3012c34b0fbe06e928191e576bdbc362a2b3ad",
+    "id": "sha256:c63c80f6f07ee4d90e22ac3eebe4f14c2934704ec2acd49388639d3e895ce5d1"
+  },
+  "homepage": {
+    "tag": "ghcr.io/gethomepage/homepage:v2.4.0",
+    "index": "sha256:643bd0be730d40f69d58028a55d1a896739333e8815786df42bc97f109ecbe61",
+    "manifest": "sha256:9d587fbedab1712186bae480b63a778d1f05d84a8d9b2cdf384c22599575ca68",
+    "id": "sha256:4d84ce5ead0201acf29d0e09bc3653cd4b20d18aa1834f460327f10eb3f2b095"
+  },
+  "signoz": {
+    "tag": "signoz/signoz:v0.145.0",
+    "index": "sha256:1301f2df51f01ba4227dfd5a8281e61d10aa09b771d2b20a30027bc68dba993d",
+    "manifest": "sha256:0634d3294514996bb9c5ad437a4e74db6a6becc6831beb7573899fb5709181ff",
+    "id": "sha256:28fd06999ebc88ddc0294dcd1493c76c2708bd0ef909844f339c5c26c4ce9ac6"
+  },
+  "otel-collector": {
+    "tag": "signoz/signoz-otel-collector:v0.144.12",
+    "index": "sha256:deb566a7a3c0ba544ee58ccc92ee1f0e6da827bc40383e52f3c824705e100a3d",
+    "manifest": "sha256:c4cdcc653a44f333b3ae3fd01f6a5beb513a5766b629877ae4bbc3dd0794ec11",
+    "id": "sha256:3de0abf6ca296f9cf3d28be40b8d211231f61e5c7842331f231417114f3e29b4"
+  },
+  "clickhouse": {
+    "tag": "clickhouse/clickhouse-server:25.12.5",
+    "index": "sha256:cacf32d6884291dc2ff5e0156a97f46fc53ff7c929a7906d114e268a929dfd3a",
+    "manifest": "sha256:0e357d893e6de02911780531651595fd9216983716cfc5f92628905056fcb5f5",
+    "id": "sha256:146446d552f401f355770f38547c8a99d47db86a1f53ce75e2a898b18d72c4ee"
+  },
+  "zookeeper-1": {
+    "tag": "signoz/zookeeper:3.7.1",
+    "index": "sha256:fcc4a3288154ccaa3bdb5ae6dc10180c084d29a8a6a26b62ac8e30a8940dc2e6",
+    "manifest": "sha256:a123eae294ce9c2e32b84d32b2af83e7661d54631430cea376c53ada373d26d9",
+    "id": "sha256:702060e50cd777d5f88f80c2a11f888754d3a1ccf27becf083b52fdbd61b8a0d"
+  },
+  "plane-backend": {
+    "tag": "makeplane/plane-backend:v1.4.2",
+    "index": "sha256:90032ce088708889b60c00d491897916f4deb882facda27db59fd10fb68729ef",
+    "manifest": "sha256:502aae3f87fcc950b8b032efd8e751239b96b6e2b725fef7a1d22b32f8c50fc2",
+    "id": "sha256:7ac58601262e5b2f88e5b0eebab856642488def302c88c6d4f2cb947b7d9dcf9"
+  },
+  "web": {
+    "tag": "makeplane/plane-frontend:v1.4.2",
+    "index": "sha256:22fd2434fb8d6658439f669ab72f999ce0773abe587663da21a77d70bd63ff61",
+    "manifest": "sha256:fb382e3a48614b5ab4a4f9569e9aeb912c651642801b65feda3f34b492455d6c",
+    "id": "sha256:7b5fef8c3b32dfc82bbb8a00e98377a4a854744a8ac462b6cfd045b90e40cea9"
+  },
+  "space": {
+    "tag": "makeplane/plane-space:v1.4.2",
+    "index": "sha256:f8f842f05f41a16e9fe8c4f5e17a3bb175338ccdc094620e58ae49764ffbd671",
+    "manifest": "sha256:ddc5528d16bdc9bd5d6946262b1c15cbca996c8c8557d8fb0a47ea20123e868f",
+    "id": "sha256:fef863faa2eab473973027ab76666d546ce9b6780a4a3b54e9cf711e89e43ae0"
+  },
+  "admin": {
+    "tag": "makeplane/plane-admin:v1.4.2",
+    "index": "sha256:6e1bb1d800d3c7ce84a09f810d5588db8613b35d4464e722a1bec12556ca0ebb",
+    "manifest": "sha256:f36abad72d72d9b8538332d0061aef9d076b1b302592b31802e664951f20b6e8",
+    "id": "sha256:14ef9c83660caf2f0a182d99057512adb1da91c14ea31cc56676f47d800a5baa"
+  },
+  "live": {
+    "tag": "makeplane/plane-live:v1.4.2",
+    "index": "sha256:cbb630ccaea24bb9998040cb45c11619a7501e8b6c75d449df2f8fd9b9cddbd0",
+    "manifest": "sha256:1695d0851f1f4138a7b9acd6210543498ae2504bea2a125e2ec47b2a2df9b046",
+    "id": "sha256:cb6ca0e3d055b24e12e3e10cbd3eb05cba7446b26e37118d40adc8d513289dba"
+  },
+  "proxy": {
+    "tag": "makeplane/plane-proxy:v1.4.2",
+    "index": "sha256:47e651c56749c287710cc26f82dc5d1046a2af76a332aa048ab7adb881cc4cd0",
+    "manifest": "sha256:b6997371ecffa9ed9190c894aa42f8bda75787ac35afc0063f48ba5f94df316b",
+    "id": "sha256:d049ac9164ce34d874c61c0a5b44e48992a3e7b7f944b3a9d25224b5057a6959"
+  },
+  "plane-minio": {
+    "tag": "pgsty/silo:RELEASE.2026-09-16T00-00-00Z",
+    "index": "sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46",
+    "manifest": "sha256:1ff329e4507f742a8437f1773d43cf6adb0131477074dd45c770d1a1db19e99c",
+    "id": "sha256:a9590da2668a2589dee6e1f8754c755074695794aaba389b6c7e78199688e2d5"
+  },
+  "plane-db": {
+    "tag": "postgres:15.19-alpine",
+    "index": "sha256:eab009ce9447a891d9482702d370bbf132c18563bb87cfdcc2b815c6d3b0372f",
+    "manifest": "sha256:6af19180051a10f0ecded721d6e8717eabfb878d6121de38bba009548aeeb73e",
+    "id": "sha256:71239bb2f0d8d4cac52dbcf04d6cab45ed1939fbd1fdc69778e55004dac0cdb6"
+  },
+  "plane-redis": {
+    "tag": "valkey/valkey:7.2.14-alpine",
+    "index": "sha256:c6c2f0020be34bbf684a53a0ef716ab16ff70295186d4d9f2518435beb7afbff",
+    "manifest": "sha256:9459e6521c9d70b3aa60c9dc49ab751e5770b23349d4a015e3ec4d9384d44cf3",
+    "id": "sha256:b9b569086a379fd502f368c1f1c9769a253bbf4d91fb61122efd476eade409a7"
+  },
+  "plane-mq": {
+    "tag": "rabbitmq:4.2.9-management-alpine",
+    "index": "sha256:3c183621981f7b5535650833a7bb7abf79fcce7dec753bf31ff7d1d221fce2c2",
+    "manifest": "sha256:65b90a123d84bef1663a2a99befbe9efe3f02131a7a22cfea6ad7fc750dc1ae4",
+    "id": "sha256:dfccd2b46fdcf8a1a03a99978ab47cca7ed8872e80d66cdb29e632c4bda74187"
+  }
+}

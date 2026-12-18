@@ -2,17 +2,21 @@
 
 Uptime Kuma is Ops Board's v1 source for endpoint health. The Git-backed monitor registry is `stacks/uptime-kuma/bootstrap/monitors.yaml`.
 
-Run the bootstrap after Uptime Kuma is running:
+**Maintainer/admin:** for a reviewed registry change on the live board, SSH
+to OCI, run `cd /mnt/projects/ops-board` and take a [verified backup](../../../scripts/maintenance/kuma-online.md).
+Deploy the reviewed registry there. Do not run bootstrap on HP-15: it
+can reactivate checks on the paused rollback copy. On OCI run:
 
 ```bash
 ./scripts/bootstrap-uptime-kuma.sh
+./scripts/kuma-alerts.sh preview
 ```
 
-It creates the first local admin user when needed, reconciles Git-managed project monitors, and creates or updates the core `ops-board` status page.
+Expect the restored admin login, one entry for the project on the [dashboard](http://oci-arm:3001/dashboard) and no alert changes. First-admin creation is only for separate fresh AMD64 deployments.
 
 ## Core Status Page
 
-`monitors` contains the Ops Board baseline: Homepage, Uptime Kuma, SigNoz, Plane, and the optional playground API. Those monitors are the only entries on the `ops-board` status page, which Homepage reads through its widget.
+On OCI, `monitors` uses `frontend_url` for Homepage, Uptime Kuma, SigNoz UI, SigNoz Collector and Plane. Only these five appear on the [status page](http://oci-arm:3001/status/ops-board) and Homepage widget. The optional playground API is excluded. Bootstrap creates missing core monitors; it does not rewrite old core URLs.
 
 Do not add ordinary project monitors to that page. A project outage must not make the monitoring platform itself appear down.
 

@@ -1,8 +1,19 @@
 # First-Run Accounts
 
+**On OCI / ARM64?** The first accounts and workspace already exist on
+`oci-arm`. Sign in to [SigNoz](http://oci-arm:8080) or the
+[Plane workspace](http://oci-arm:8082/ops-board/). Plane's
+[instance admin](http://oci-arm:8082/god-mode/) has a separate sign-in.
+Use the [ARM64 runbook](../../scripts/maintenance/arm64.md) instead of the
+startup and smoke commands here. Use your existing login at
+[Uptime Kuma](http://oci-arm:3001/dashboard). Do not create a new account.
+
 Ops Board automates Uptime Kuma first-run setup, core monitor creation, and Git-managed project-monitor reconciliation. SigNoz and Plane first admin/workspace setup remain manual for v1 by decision in `docs/adr/003-first-run-account-boundary.md`.
 
-For a **completely fresh stack** on HP-15, use Bash from the repository root
+## Fresh AMD64 Installation
+
+**Not for OCI or the HP-15 rollback copy.** Replace `my-host` below with
+an empty deployment's MagicDNS name. Use Bash from the repository root
 with Docker Compose, Python 3.12 or newer, `uv` and the
 [approved Plane backend image](../../stacks/plane/maintenance/backend-patch/README.md)
 already available. The image is local, not supplied by a Git clone. The block
@@ -11,7 +22,7 @@ checks for it before starting services and stops on the first failed command.
 ```bash
 (
   set -euo pipefail
-  ./scripts/init-local-config.sh --host hp-15
+  ./scripts/init-local-config.sh --host my-host
   dc=(docker compose --env-file .env -f compose.yaml)
   backend=$("${dc[@]}" --profile manual-jobs config --format json |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["services"]["migrator"]["image"])')
@@ -46,7 +57,7 @@ accounts and Kuma monitors do not need to be regenerated or bootstrapped.
 Open SigNoz from a tailnet device:
 
 ```text
-http://hp-15:8080
+http://my-host:8080
 ```
 
 On a fresh volume, SigNoz should show its first admin setup. Create the local admin account using credentials stored outside the repo.
@@ -70,15 +81,19 @@ The Day-1 smoke does not require SigNoz UI credentials. It proves ingestion by s
 On a fresh Plane instance, open its administrator setup from a tailnet device:
 
 ```text
-http://hp-15:8082/god-mode/
+http://my-host:8082/god-mode/
 ```
 
 1. On **Setup your Plane Instance**, enter your first name, last name, email and
    company name, then set and confirm a password stored in your password manager.
 2. Uncheck **Allow Plane to anonymously collect usage events**.
 3. Select **Continue** to complete instance administrator setup.
-4. Open [Plane](http://hp-15:8082/), sign in using that account if prompted, and
-   create the workspace named below. Use `ops-board` as its URL slug when asked.
+4. In **Workspaces**, create the workspace named below with URL slug `ops-board`
+   if it does not already exist.
+5. Open `http://my-host:8082/ops-board/`. If you see **Welcome
+   back to Plane**, sign in with the same email and password. Seeing the
+   workspace listed in instance admin does not mean you are signed in to
+   the workspace. Do not create a second account.
 
 A reset removes the previous Plane account; its old session or login is not
 preserved. SigNoz and Kuma accounts are separate and unaffected by a Plane-only reset.

@@ -51,13 +51,21 @@ class CoordinatorStopTests(unittest.TestCase):
             result = shutdown.prepare_stop(container, clients() if cohort is None else cohort, 70)
         return result, run
 
-    def proof(self):
-        container = coordinator()
+    def proof(self, container=None):
+        container = container or coordinator()
         intent, _ = self.intent(container)
         finished = datetime.fromisoformat(intent["requested_at"]) + timedelta(seconds=0.5)
         container["State"].update(Running=False, Status="exited", ExitCode=143,
                                   FinishedAt=finished.isoformat())
         return container, shutdown.finish_stop(intent, container["State"], 0.5)
+
+    def test_arm_image_still_requires_its_own_managed_stop_proof(self):
+        original = coordinator()
+        original["Image"] = shutdown.PINS["zookeeper-1"]["id"]
+        container, evidence = self.proof(original)
+        self.assertTrue(shutdown.checkpoint_stopped(container, evidence))
+        self.assertFalse(shutdown.checkpoint_stopped(container))
+        self.assertFalse(shutdown.checkpoint_stopped(container, evidence | {"image": shutdown.ZOOKEEPER_IMAGE}))
 
     def test_managed_quiescent_term_is_accepted_without_translating_143(self):
         container, proof = self.proof()

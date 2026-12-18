@@ -8,11 +8,13 @@ from pathlib import Path
 import re
 import shlex
 
+from arm_images import PINS
 from common import MaintenanceError, run
 
 
-# Capability is bound to this inspected Linux/amd64 image, not a mutable tag.
+# Both native images must meet the same Java, quiescence and stop evidence.
 ZOOKEEPER_IMAGE = "sha256:3ab0e8f032ab58f14ac1e929ac40305a4a464cf320bdfe4151d62d6922729ba0"
+ZOOKEEPER_IMAGES = frozenset({ZOOKEEPER_IMAGE, PINS["zookeeper-1"]["id"]})
 CONTRACT = "zookeeper-3.7.1-jdk11-quiesced-sigterm-v1"
 CLIENTS = {"otel-collector", "signoz", "clickhouse", "init-clickhouse",
            "signoz-telemetrystore-migrator"}
@@ -59,7 +61,7 @@ def monitor_state(output):
 
 def prepare_stop(container, cohort, timeout):
     """Return intent only for the inspected image after its scoped clients stop."""
-    if service(container) != "zookeeper-1" or container.get("Image") != ZOOKEEPER_IMAGE:
+    if service(container) != "zookeeper-1" or container.get("Image") not in ZOOKEEPER_IMAGES:
         return None
     config, state = container["Config"], container["State"]
     if (config.get("Entrypoint") != ["/opt/bitnami/scripts/zookeeper/entrypoint.sh"]
@@ -109,7 +111,7 @@ def checkpoint_stopped(container, evidence=None):
         return False
     if state.get("ExitCode") == 0:
         return True
-    if not evidence or service(container) != "zookeeper-1" or container.get("Image") != ZOOKEEPER_IMAGE:
+    if not evidence or service(container) != "zookeeper-1" or container.get("Image") not in ZOOKEEPER_IMAGES:
         return False
     try:
         elapsed = evidence["elapsed_seconds"]

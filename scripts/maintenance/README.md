@@ -6,25 +6,33 @@ json` and root `include` support, and enough local disk are required. Baseline a
 restore need no additional Python package. These tools do not implement database/application
 migrations or certify restored application behavior.
 
-Only optional stage-overlay validation additionally requires PyYAML in the
+For **live OCI operations**, follow [the ARM64 runbook](arm64.md#check-the-running-oci-services).
+It requires PyYAML for Homepage generation and checks. It supports root-context
+status and verification, not the cold backup, restore, update or historical
+stage-overlay procedures below. Kuma has a separate [logical verifier](kuma-online.md)
+and [one-time restore](kuma-restore.md). The [transfer](../../docs/monitoring/maintenance-receipts/2026-12-18-kuma-cutover.md)
+is complete. Keep HP-15 paused. Do not run smoke, bootstrap or updates there.
+
+On HP-15, only optional stage-overlay validation additionally requires PyYAML in the
 operator's Python runtime. Baseline operations and restoration of old/new
 captured bundles remain standard-library-only. Missing PyYAML refuses overlay
 validation before any Docker mutation; the scripts do not install dependencies.
 
 ## Target the Existing Deployment
 
-On HP-15, run from `~/projects/ops-board`:
+On OCI, as the checkout owner:
 
 ```bash
+cd /mnt/projects/ops-board
 ./scripts/status.sh --stack plane --context root
-./scripts/verify-stack.sh --stack plane --context root
-./scripts/update-stack.sh --stack plane --context root --dry-run
+./scripts/smoke-day1.sh
+./scripts/kuma-alerts.sh preview
 ```
 
 `root` is the default: `--stack plane` selects only Plane services in project
 `ops-board`. `--stack ops-board` selects all four groups. Intentionally standalone
-deployments require `--context standalone --stack NAME`; this is not how HP-15
-is deployed. Ownership/checkout labels, fixed names, volume identities, unexpected
+deployments require `--context standalone --stack NAME`; neither board uses that mode.
+Ownership/checkout labels, fixed names, volume identities, unexpected
 mounts and outside consumers are checked before mutation. Pre-existing volumes
 with different labels require an explicit reviewed adoption/recovery decision;
 the tools never silently relabel/adopt them.
@@ -33,8 +41,9 @@ Status is passive and includes one-shot jobs. Verify additionally checks bounded
 container readiness, completed job exits, PostgreSQL/Valkey/RabbitMQ/ClickHouse
 readiness, and local published HTTP health endpoints for the selected group. It
 does not bootstrap Kuma, onboard examples, create users, reconcile monitors, or
-prove upload/data-history correctness. By contrast, `smoke-day1.sh` still performs
-Kuma reconciliation and optional onboarding actions.
+prove upload/data-history correctness. The ARM smoke command is passive. On HP-15
+`smoke-day1.sh` would reconcile Kuma even with `--skip-onboarding`;
+use `./scripts/verify-stack.sh --stack ops-board --context root` instead.
 
 ## Reviewed Stage Inputs
 
@@ -155,7 +164,7 @@ Finish with the passive `./scripts/verify-stack.sh --stack ops-board --context r
 
 ## Online Kuma Backup
 
-For routine HP-15 Kuma protection, use the [online backup and restore check](kuma-online.md).
+For routine OCI Kuma protection, use the [online backup and restore check](kuma-online.md).
 It verifies a logical dump while monitoring continues. It does not use,
 rotate or replace the cold checkpoints below. The December 14 cold attempt
 exited nonzero on shutdown; do not override that gate.

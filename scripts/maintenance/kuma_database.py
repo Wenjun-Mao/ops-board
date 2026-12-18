@@ -40,11 +40,12 @@ DUMP = ["--single-transaction", "--quick", "--skip-lock-tables", "--skip-add-loc
 
 
 class Database:
-    def __init__(self, identity, timeout, *, isolated=False):
+    def __init__(self, identity, timeout, *, isolated=False, embedded=False):
+        require(not embedded or isolated, "Private loader requires an isolated socket")
         self.identity, self.timeout, self.isolated = identity, timeout, isolated
         self.connection = ["--no-defaults", "--protocol=socket",
                            "--socket=" + (TEST_SOCKET if isolated else LIVE_SOCKET),
-                           "--user=" + ("mysql" if isolated else "root")]
+                           "--user=" + ("mysql" if isolated and not embedded else "root")]
 
     def query(self, sql):
         return run(["docker", "exec", self.identity, "mariadb", *self.connection,

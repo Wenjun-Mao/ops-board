@@ -4,14 +4,15 @@ Shared SigNoz observability stack for centralized logs, traces, metrics, and OTL
 
 ## Quick Start
 
-These standalone commands are for a fresh `signoz` project. HP-15 already uses
-root project `ops-board`: do not apply standalone commands to that deployment.
-Use the gated [maintenance workflow](maintenance/README.md) for existing state.
+**Live:** [SigNoz on OCI](http://oci-arm:8080). Use `http://oci-arm:4318`
+for OTLP/HTTP even from the OCI host. See the [onboarding guide](../../docs/onboarding/human-guide.md)
+and [ARM checks](../../scripts/maintenance/arm64.md#check-the-running-oci-services).
 
-From the repo root:
+The standalone commands below are for a fresh AMD64 installation only,
+not OCI or HP-15. Replace `my-host` with its MagicDNS name. From the repo root:
 
 ```bash
-./scripts/init-local-config.sh --host hp-15
+./scripts/init-local-config.sh --host my-host
 docker compose --env-file .env -f stacks/signoz/compose.yaml up -d
 ```
 

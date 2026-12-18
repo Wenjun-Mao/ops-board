@@ -1,0 +1,157 @@
+# Opt-in fresh ARM deployment. Use the matching .env and both Compose files.
+# A service must not pull a tag or substitute the old amd64 backend at startup.
+x-native: &native
+  platform: linux/arm64
+  pull_policy: never
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-backend: &backend
+  <<: *native
+  image: ${PLANE_BACKEND_IMAGE:?missing sealed ARM image ID}
+
+networks:
+  frontends: {}
+
+volumes:
+  uptime-kuma-data:
+    external: true
+
+services:
+  homepage:
+    <<: *native
+    image: ghcr.io/gethomepage/homepage@sha256:643bd0be730d40f69d58028a55d1a896739333e8815786df42bc97f109ecbe61
+    ports: !override
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:3002:3000"
+    networks: !override [frontends]
+    extra_hosts: !reset []
+    environment:
+      LOG_TARGETS: stdout
+    volumes:
+      - ./stacks/homepage/runtime/arm64:/app/config
+
+  uptime-kuma:
+    <<: *native
+    image: louislam/uptime-kuma@sha256:c74379ac4509ce2d2c2633f509e67003ee2e45b6e995c5e43fc101f45a0e1fbe
+    profiles: [restored-kuma]
+    ports: !override
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:3001:3001"
+      - "127.0.0.1:3001:3001"
+    networks: !override [frontends]
+    extra_hosts: !reset []
+
+  signoz:
+    <<: *native
+    profiles: [initialized]
+    image: signoz/signoz@sha256:1301f2df51f01ba4227dfd5a8281e61d10aa09b771d2b20a30027bc68dba993d
+    ports: !override
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:8080:8080"
+    networks: !override [signoz-net, frontends]
+
+  otel-collector:
+    <<: *native
+    profiles: [initialized]
+    image: signoz/signoz-otel-collector@sha256:deb566a7a3c0ba544ee58ccc92ee1f0e6da827bc40383e52f3c824705e100a3d
+    ports: !override
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:4317:4317"
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:4318:4318"
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:13133:13133"
+    networks: !override [signoz-net, frontends]
+    depends_on:
+      signoz:
+        condition: service_healthy
+
+  signoz-telemetrystore-migrator:
+    <<: *native
+    profiles: [manual-jobs]
+    image: signoz/signoz-otel-collector@sha256:deb566a7a3c0ba544ee58ccc92ee1f0e6da827bc40383e52f3c824705e100a3d
+
+  init-clickhouse:
+    <<: *native
+    image: clickhouse/clickhouse-server@sha256:cacf32d6884291dc2ff5e0156a97f46fc53ff7c929a7906d114e268a929dfd3a
+    entrypoint: ["/bin/sh", "-ec"]
+    tmpfs:
+      - /var/lib/clickhouse:size=4m
+    command:
+      - |
+        test "$$(uname -m)" = aarch64
+        cd /var/lib/clickhouse/user_scripts
+        test -x histogramQuantile
+        echo "a52455dc7f2b1894d7c4e45d43112d12558e7191e6023d2b20ea8442fec77562  histogramQuantile" | sha256sum -c -
+    volumes:
+      - ./stacks/signoz/runtime/arm64:/var/lib/clickhouse/user_scripts:ro
+
+  clickhouse:
+    <<: *native
+    image: clickhouse/clickhouse-server@sha256:cacf32d6884291dc2ff5e0156a97f46fc53ff7c929a7906d114e268a929dfd3a
+    volumes:
+      - ./stacks/signoz/runtime/arm64:/var/lib/clickhouse/user_scripts:ro
+      - ./stacks/signoz/maintenance/arm64-diagnostics.xml:/etc/clickhouse-server/config.d/arm64-diagnostics.xml:ro
+
+  zookeeper-1:
+    <<: *native
+    image: signoz/zookeeper@sha256:fcc4a3288154ccaa3bdb5ae6dc10180c084d29a8a6a26b62ac8e30a8940dc2e6
+
+  proxy:
+    <<: *native
+    profiles: [initialized]
+    deploy:
+      replicas: 1
+    image: makeplane/plane-proxy@sha256:47e651c56749c287710cc26f82dc5d1046a2af76a332aa048ab7adb881cc4cd0
+    ports: !override
+      - "${OPS_BOARD_TAILNET_IP:?missing private ARM binding}:8082:80"
+    networks: !override [default, frontends]
+
+  web:
+    <<: *native
+    profiles: [initialized]
+    image: makeplane/plane-frontend@sha256:22fd2434fb8d6658439f669ab72f999ce0773abe587663da21a77d70bd63ff61
+
+  admin:
+    <<: *native
+    profiles: [initialized]
+    image: makeplane/plane-admin@sha256:6e1bb1d800d3c7ce84a09f810d5588db8613b35d4464e722a1bec12556ca0ebb
+
+  live:
+    <<: *native
+    profiles: [initialized]
+    image: makeplane/plane-live@sha256:cbb630ccaea24bb9998040cb45c11619a7501e8b6c75d449df2f8fd9b9cddbd0
+
+  space:
+    <<: *native
+    profiles: [initialized]
+    image: makeplane/plane-space@sha256:f8f842f05f41a16e9fe8c4f5e17a3bb175338ccdc094620e58ae49764ffbd671
+
+  plane-db:
+    <<: *native
+    image: postgres@sha256:eab009ce9447a891d9482702d370bbf132c18563bb87cfdcc2b815c6d3b0372f
+
+  plane-redis:
+    <<: *native
+    image: valkey/valkey@sha256:c6c2f0020be34bbf684a53a0ef716ab16ff70295186d4d9f2518435beb7afbff
+
+  plane-mq:
+    <<: *native
+    image: rabbitmq@sha256:3c183621981f7b5535650833a7bb7abf79fcce7dec753bf31ff7d1d221fce2c2
+
+  plane-minio:
+    <<: *native
+    # /export is the persistent bucket; Silo also declares an unused /data.
+    tmpfs:
+      - /data:size=4m
+    image: pgsty/silo@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
+
+  migrator:
+    <<: *backend
+  api:
+    <<: *backend
+    profiles: [initialized]
+  worker:
+    <<: *backend
+    profiles: [initialized]
+  beat-worker:
+    <<: *backend
+    profiles: [initialized]

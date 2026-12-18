@@ -6,22 +6,27 @@ monitors:
   - name: Homepage
     type: http
     url: http://host.docker.internal:3000
+    frontend_url: http://homepage:3000
     accepted_statuscodes: ["200-299"]
   - name: Uptime Kuma
     type: http
     url: http://host.docker.internal:3001
+    frontend_url: http://uptime-kuma:3001
     accepted_statuscodes: ["200-399"]
   - name: SigNoz UI
     type: http
     url: http://host.docker.internal:8080/api/v1/health
+    frontend_url: http://signoz:8080/api/v1/health
     accepted_statuscodes: ["200-299"]
   - name: SigNoz Collector
     type: http
     url: http://host.docker.internal:13133/
+    frontend_url: http://otel-collector:13133/
     accepted_statuscodes: ["200-299"]
   - name: Plane
     type: http
     url: http://host.docker.internal:8082
+    frontend_url: http://proxy:80
     accepted_statuscodes: ["200-399"]
   - name: Dummy API Health
     type: http

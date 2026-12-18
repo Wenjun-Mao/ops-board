@@ -30,7 +30,7 @@ This is a complete first-tier onboarding result. You do not need an `ops-board.y
 
 ## Which URL To Share
 
-Use the URL Uptime Kuma can reach from the Ops Board host:
+Use a URL the Uptime Kuma container on `oci-arm` can reach:
 
 | Target location | Example | Notes |
 |-----------------|---------|-------|
@@ -43,18 +43,18 @@ The first registry supports anonymous HTTP `GET` checks. Do not send health endp
 
 Add the `ops-board-observe` package only when traces and logs would make the project easier to debug, or when you need execution evidence for a job. It is optional after health monitoring and is not required for a service to appear in Uptime Kuma.
 
-For a project running somewhere other than `hp-15`, the normal OTLP endpoint is:
+For telemetry, the project needs tailnet access. Use this OTLP/HTTP base URL:
 
 ```text
-http://hp-15:4318
+http://oci-arm:4318
 ```
 
-Use `http://localhost:4318` only when the project itself runs directly on `hp-15`.
+Use it even on the OCI host. The collector listens on its Tailscale address, not `localhost`. If your project already exports to HP-15, update the endpoint in the running service's configuration and verify new data in [SigNoz](http://oci-arm:8080). A health-only project needs no change.
 
-Before installing the package or changing code, run this from the project runtime host:
+Before installing the package or changing code, run this where your project runs (inside its container if applicable):
 
 ```bash
-curl -fsS --max-time 20 http://hp-15:13133/
+curl -fsS --max-time 20 http://oci-arm:13133/
 ```
 
 This proves the host can reach the collector health endpoint. It does not prove telemetry is exporting; run an app request or job after instrumentation and check SigNoz.
@@ -82,7 +82,7 @@ runtime:
   tailscale_host: service-host.tailnet-name.ts.net
 
 ops_board:
-  otlp_endpoint: http://hp-15:4318
+  otlp_endpoint: http://oci-arm:4318
 ```
 
 The health URL stays in the Ops Board monitor registry, not in this package configuration.
@@ -96,15 +96,17 @@ The health URL stays in the Ops Board monitor registry, not in this package conf
 | `service.version` | Recommended | `0.1.0` | A release, tag, commit label, or temporary first-onboarding value. |
 | `runtime.host` | Yes | Python OS hostname | The actual machine or VPS name. |
 | `runtime.tailscale_host` | Recommended on Tailscale | empty | The MagicDNS name shown in Tailscale, or leave empty when unavailable. |
-| `ops_board.otlp_endpoint` | Yes off-host | `http://localhost:4318` | Use `http://hp-15:4318` from another tailnet host. |
+| `ops_board.otlp_endpoint` | Yes for this board | `http://localhost:4318` (local testing) | Set `http://oci-arm:4318` explicitly. |
 
 Find the Tailscale host in the Tailscale app or Machines page. A full name can look like `service-host.tailnet-name.ts.net`; when MagicDNS is unclear, leave this field empty rather than guessing.
 
-Confirm the package reads the expected identity:
+From the same directory and environment used to start the service, check the effective identity and destination:
 
 ```bash
-uv run python -c "from ops_board_observe import load_settings; print(load_settings().service_name)"
+uv run python -c "from ops_board_observe import load_settings; s = load_settings(); print(s.service_name, s.otlp_endpoint == 'http://oci-arm:4318')"
 ```
+
+Expect your service name and `True`. If you see `False`, check for an old environment variable or mounted secret overriding the YAML before testing export.
 
 ### Python Job
 
@@ -163,7 +165,7 @@ OPS_BOARD_OWNER=team-name
 OPS_BOARD_VERSION=0.1.0
 OPS_BOARD_RUNTIME_HOST=service-host
 OPS_BOARD_TAILSCALE_HOST=service-host.tailnet-name.ts.net
-OPS_BOARD_OTLP_ENDPOINT=http://hp-15:4318
+OPS_BOARD_OTLP_ENDPOINT=http://oci-arm:4318
 ```
 
 ## Verify And Remove

@@ -2,6 +2,11 @@
 
 Project and kanban management for Ops Board.
 
+**Live:** [Ops Board workspace](http://oci-arm:8082/ops-board/) on OCI.
+The [instance admin](http://oci-arm:8082/god-mode/) uses a separate login
+screen. Follow the [ARM checks](../../scripts/maintenance/arm64.md#check-the-running-oci-services).
+Do not run setup or standalone commands on OCI or HP-15.
+
 ## Edition
 
 This repo starts with Plane Community Edition.
@@ -36,7 +41,7 @@ Docker TERM delivery. API/migrator retain official scripts.
 
 ## Fresh Root Startup
 
-For an empty Plane deployment on HP-15, with existing ignored configuration and
+For a separate empty AMD64 deployment, with existing ignored configuration and
 the pinned images already available locally:
 
 ```bash
@@ -54,7 +59,7 @@ data. The migrator is deliberately excluded from ordinary startup and remains
 as a completed job. Do not repeat it on an already initialized instance as part
 of a routine restart.
 
-Open [instance admin setup](http://hp-15:8082/god-mode/) and follow the
+Open `http://<tailscale-hostname>:8082/god-mode/` and follow the
 [first-run account guide](../../docs/monitoring/first-run-accounts.md#plane-workspace-setup).
 Do not regenerate secrets, bootstrap Kuma, or reset another stack for a Plane-only
 reset. Deletion is a separate, explicitly scoped owner action, not part of these
@@ -63,7 +68,7 @@ startup commands. The October 12 reset is recorded in the
 
 ## Access
 
-From the deployment host:
+From a standalone AMD64 host:
 
 ```text
 http://localhost:8082
@@ -83,8 +88,7 @@ Show status:
 ./scripts/status.sh --stack plane
 ```
 
-HP-15 uses root project `ops-board`. Use the stage guide for startup/maintenance
-of that existing deployment. Intentionally standalone fresh deployments only:
+OCI and HP-15 use the root project `ops-board`. Intentionally standalone fresh deployments only:
 
 ```bash
 dc=(docker compose --env-file stacks/plane/plane.env -f stacks/plane/compose.yaml)

@@ -4,13 +4,16 @@ Private uptime and endpoint monitoring for Ops Board.
 
 ## Quick Start
 
-On **HP-15**, Kuma runs in the root `ops-board` project. Use
-`./scripts/verify-stack.sh --stack uptime-kuma --context root` for a passive
-check or [First-Run Accounts](../../docs/monitoring/first-run-accounts.md)
-for an empty board. Both bootstrap and alerts use `uv` with the
-[committed lockfile](bootstrap/uv.lock).
+Open [the live dashboard](http://oci-arm:3001/dashboard) over Tailscale
+with your existing login. The [December 18 transfer](../../docs/monitoring/maintenance-receipts/2026-12-18-kuma-cutover.md)
+preserved the account, history and Telegram pairing. OCI is the only
+poller and notifier. Do not resume, bootstrap or run Day-1 smoke on HP-15.
 
-For a **new standalone Kuma** on a separate Linux host only, from the repo
+On OCI, run the [passive checks](../../scripts/maintenance/arm64.md#check-the-running-oci-services)
+from `/mnt/projects/ops-board`. No first-run setup is needed. Bootstrap
+and alerts use `uv` with the [committed lockfile](bootstrap/uv.lock).
+
+For a **new standalone Kuma** on a separate AMD64 Linux host only, from the repo
 root (replace `my-host` with the host's MagicDNS name):
 
 ```bash
@@ -45,6 +48,8 @@ Homepage uses that status page slug for its Uptime Kuma widget. Project monitors
 
 ## Telegram Pairing (Maintainer Only)
 
+**Skip on the current board: already paired.** For a separately approved
+replacement, substitute your OCI SSH alias for `YOUR_OCI_SSH_ALIAS`.
 This optional step pairs a dedicated bot with one private chat. It does not
 send a test, configure Kuma or switch on alerts. Skip it for normal bootstrap.
 
@@ -56,7 +61,7 @@ send a test, configure Kuma or switch on alerts. Skip it for normal bootstrap.
    press Enter. Never paste it at the shell prompt, in chat or in a URL.
 
    ```bash
-   ssh -t HP-15 'python3 -IB ~/projects/ops-board/stacks/uptime-kuma/bootstrap/pair_telegram.py'
+   ssh -t YOUR_OCI_SSH_ALIAS 'python3 -IB /mnt/projects/ops-board/stacks/uptime-kuma/bootstrap/pair_telegram.py'
    ```
 
 3. Verify the displayed username. If it is wrong, cancel with Ctrl-C.
@@ -80,10 +85,10 @@ The sole [opt-in](bootstrap/alerts.yaml) is **Spark H3 Gateway**, called
 **Media gateway** on the phone. At one-minute intervals, the initial failure
 plus five failed retries triggers one DOWN. The next successful check
 triggers one RECOVERED. No repeat reminders. A short failure stays silent.
-Open [the private dashboard](http://hp-15:3001/dashboard) for the actual error.
+Open [the private dashboard](http://oci-arm:3001/dashboard) for the actual error.
 The template excludes addresses, raw errors and monitor names.
 
-Run on HP-15 from `~/projects/ops-board` after pairing. Confirm an UP
+Run on OCI from `/mnt/projects/ops-board` after pairing. Confirm an UP
 heartbeat first. Do not edit Kuma in the UI during a change.
 
 ```bash
@@ -93,7 +98,7 @@ heartbeat first. Do not edit Kuma in the UI during a change.
 The default preview reads live state only. Review the monitor number, retry
 delta and binding. Before a change, run
 [`./scripts/backup-kuma.sh create`](../../scripts/maintenance/kuma-online.md)
-on HP-15 and confirm a verified backup. If a cold
+on OCI and confirm a verified backup. If a cold
 checkpoint fails, an incomplete bundle does not count. See the
 [pilot receipt](../../docs/monitoring/maintenance-receipts/2026-12-14-kuma-telegram.md).
 After approval:
@@ -137,7 +142,7 @@ Uptime Kuma stores embedded MariaDB data under `/app/data` in the Docker volume 
 Keep this data on local Docker-managed storage. Do not move it to NFS, cloud sync folders, or remote filesystems unless that storage model has been deliberately tested for this workload.
 
 Use the [online backup runbook](../../scripts/maintenance/kuma-online.md)
-for the root HP-15 deployment. The separate SQL, configuration and data
+for the root OCI deployment. The separate SQL, configuration and data
 archives include private credentials. Do not copy a running MariaDB directory.
 
 ## Monitor Targets
@@ -152,7 +157,7 @@ Show status:
 ./scripts/status.sh --stack uptime-kuma
 ```
 
-The following stop command is for a standalone installation only, not HP-15:
+The following stop command is for a standalone installation only, not OCI or HP-15:
 
 ```bash
 docker compose --env-file .env -f stacks/uptime-kuma/compose.yaml down

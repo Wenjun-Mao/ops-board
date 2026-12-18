@@ -63,14 +63,15 @@ def container_signature(container):
         "status": state["Status"], "started": state.get("StartedAt"),
         "running": state.get("Running"), "restarting": state.get("Restarting"),
         "paused": state.get("Paused"), "restarts": container.get("RestartCount"),
-        "mounts": container.get("Mounts", []),
+        # Docker can enumerate identical mounts in a different order on each inspect.
+        "mounts": sorted(container.get("Mounts", []), key=lambda m: json.dumps(m, sort_keys=True)),
         "networks": sorted([name, value.get("NetworkID")] for name, value in
                            container.get("NetworkSettings", {}).get("Networks", {}).items()),
     }
 
 
 def plan_cleanup(data, projects, artifact_roots, *, remove_images=False, keep_images=(),
-                 image_refs=(), orphan_volumes=()):
+                 image_refs=(), orphan_volumes=(), retain_kuma=None):
     projects = set(projects)
     if not projects or any(not PROJECT.fullmatch(project) for project in projects):
         raise MaintenanceError("Select explicit rehearsal/mountprobe projects; live projects are forbidden")
@@ -104,6 +105,24 @@ def plan_cleanup(data, projects, artifact_roots, *, remove_images=False, keep_im
     # Only projects with verified container provenance can expand to owned resources.
     volumes.update(orphan_volumes)
     volumes.update(name for name, volume in actual_volumes.items() if volume_owner(volume) in found)
+    # A restore worker owns the containers, never its external destination.
+    # This private mode can select fewer resources only: no volume/image/network deletion.
+    if retain_kuma is not None:
+        name, nonce = retain_kuma
+        volume = actual_volumes.get(name)
+        require_owner = ({"ops-board"} if name == "uptime-kuma-data" else
+                         {name.removesuffix("_scratch")} if re.fullmatch(
+                             r"ops-board-rehearsal-kuma-target-[a-f0-9]{20}_scratch", name) else set())
+        if (len(projects) != 1 or not re.fullmatch(
+                r"ops-board-rehearsal-kuma-stage-[a-f0-9]{20}", next(iter(projects)))
+                or not volume or volume_owner(volume) not in require_owner
+                or not re.fullmatch("[a-f0-9]{32}", nonce)
+                or labels(volume).get("ops-board.kuma-restore") != nonce
+                or volumes != {name} or orphan_volumes or remove_images
+                or any(m.get("Name") == name for c in outside for m in c.get("Mounts", []))
+                or any(labels(n).get(LABEL) in found for n in data["networks"])):
+            raise MaintenanceError("Cannot prove exclusive restore worker and retained Kuma volume")
+        volumes.remove(name)
     shared = {m["Name"] for c in outside for m in c.get("Mounts", []) if m["Type"] == "volume"}
     if volumes & shared:
         raise MaintenanceError("Selected volume is shared with a protected container")

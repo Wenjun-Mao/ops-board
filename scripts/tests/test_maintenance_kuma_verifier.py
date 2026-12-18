@@ -119,3 +119,19 @@ class VerifierTests(unittest.TestCase):
             with self.assertRaises(MaintenanceError):
                 V.preflight()
             docker.assert_called_once_with("info")
+
+    def test_arm_target_inspects_native_id_digest_and_architecture_not_manifest(self):
+        engine = {"Name": V.socket.gethostname(), "OSType": "linux", "Architecture": "aarch64"}
+        image = {"Id": V.ARM_IMAGE, "Config": {}, "Architecture": "arm64", "Os": "linux",
+                 "RepoDigests": [V.DIGEST]}
+        with patch.dict(V.os.environ, {"DOCKER_HOST": "unix:///var/run/docker.sock"}, clear=True), \
+             patch.object(V.platform, "machine", return_value="aarch64"), patch.object(V, "IMAGE", V.ARM_IMAGE), \
+             patch.object(Path, "read_text", return_value="MemAvailable: 4000000 kB"):
+            with patch.object(V, "docker_json", side_effect=[engine, [image]]) as calls:
+                V.preflight()
+                calls.assert_called_with("image", "inspect", V.ARM_IMAGE)
+                self.assertEqual(V.spec()["services"][V.SERVICE]["image"], V.ARM_IMAGE)
+            for change in ({"Id": V.AMD_IMAGE}, {"Architecture": "amd64"}, {"RepoDigests": []}):
+                with patch.object(V, "docker_json", side_effect=[engine, [image | change]]), \
+                     self.assertRaises(MaintenanceError):
+                    V.preflight()

@@ -13,6 +13,7 @@ import tarfile
 import tempfile
 
 from archives import safe_tar, sha256
+from arm_images import PINS
 from common import MaintenanceError, write_json
 
 
@@ -30,6 +31,7 @@ MEMBERS = FILES | {"manifest.json", "manifest.sha256"}
 FORMAT = "ops-board/kuma-online/v1"
 NAME = re.compile(r"kuma-([0-9]{8}T[0-9]{6}Z)-[0-9a-f]{12}")
 IMAGE = "sha256:836213aba0d589c3a4977c218a25b27ef3f5a6f7c2cac6883636afca1afcda46"
+ARM_IMAGE = PINS["uptime-kuma"]["id"]
 DIGEST = "louislam/uptime-kuma@sha256:c74379ac4509ce2d2c2633f509e67003ee2e45b6e995c5e43fc101f45a0e1fbe"
 
 
@@ -223,7 +225,7 @@ def validate(path, *, expected_name=None):
                 and checksum.read_text() == sha256(meta) + "\n", "Manifest checksum mismatch")
         manifest = json.loads(meta.read_text())
         require(manifest["format"] == FORMAT and manifest["name"] == name
-                and manifest["image"] == IMAGE and manifest["digest"] == DIGEST
+                and manifest["image"] in (IMAGE, ARM_IMAGE) and manifest["digest"] == DIGEST
                 and manifest["files"] == artifacts(path) and manifest["complete"] is True
                 and manifest["verification"]["tables"] > 0, "Invalid or damaged online Kuma backup")
         check_archives(path)
@@ -232,11 +234,11 @@ def validate(path, *, expected_name=None):
         raise MaintenanceError("Unreadable or malformed online Kuma backup") from error
 
 
-def publish(work, name, verification, revision):
+def publish(work, name, verification, revision, *, image=IMAGE):
     final = work.parent / name
     require(NAME.fullmatch(name) and not os.path.lexists(final), "Backup name invalid or already occupied")
     meta = work / "manifest.json"
-    write_json(meta, {"format": FORMAT, "name": name, "image": IMAGE, "digest": DIGEST, "revision": revision,
+    write_json(meta, {"format": FORMAT, "name": name, "image": image, "digest": DIGEST, "revision": revision,
                       "files": artifacts(work), "complete": True, "verification": verification,
                       "verified_at": datetime.now(timezone.utc).isoformat()})
     checksum = work / "manifest.sha256"

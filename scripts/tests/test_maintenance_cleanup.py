@@ -42,6 +42,18 @@ def plan(data=None, **kwargs):
 
 
 class CleanupTests(unittest.TestCase):
+    def test_mount_order_is_not_drift_but_changed_attributes_are(self):
+        data = fixture()
+        data["containers"][1]["Mounts"].append({"Type": "bind", "Destination": "/input", "RW": False})
+        expected = plan(data)
+        current = copy.deepcopy(data)
+        mounts = current["containers"][1]["Mounts"]
+        mounts.reverse()
+        C.check_protected(expected, current)
+        mounts[0]["RW"] = True
+        with self.assertRaises(MaintenanceError):
+            C.check_protected(expected, current)
+
     def test_exact_scope_and_builtin_network_excluded(self):
         result = plan(remove_images=True)
         self.assertEqual(result["containers"], ["test"])

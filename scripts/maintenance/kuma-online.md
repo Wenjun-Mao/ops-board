@@ -1,15 +1,18 @@
 # Online Kuma Backup and Restore Check
 
-**Ops Board maintainer/admin, HP-15 only.** This captures the root deployment
+**Ops Board maintainer/admin, current source: OCI.** This captures the root deployment
 of Uptime Kuma 2.5.5 with embedded MariaDB. It does not stop Kuma, start a
 second monitoring application, send Telegram messages, or change a live database.
+The [transfer from HP-15](../../docs/monitoring/maintenance-receipts/2026-12-18-kuma-cutover.md)
+is complete. Do not run the one-time staging tool on the live destination.
+The paused HP-15 copy does not contain new monitoring history.
 
 ## Take a backup
 
-From a terminal on HP-15, as the checkout owner with Docker access:
+From a terminal on OCI, as the checkout owner with Docker access:
 
 ```bash
-cd ~/projects/ops-board
+cd /mnt/projects/ops-board
 ./scripts/backup-kuma.sh preview
 ./scripts/backup-kuma.sh create
 ```
@@ -31,6 +34,14 @@ Use this before changes even if a recent backup exists.
 
 ## Verify an existing backup
 
+The verifier accepts only the reviewed AMD64 and ARM64 image IDs for the same
+Kuma 2.5.5 registry digest. It checks the **local** native image independently
+of the source ID in the manifest. The separate
+[synthetic application rehearsal](arm64.md#rehearse-kuma-without-live-data)
+exercises a full handoff and rollback with disposable data. The backup
+verifier below never starts the application, restores a live volume or
+transfers notifier ownership.
+
 From the same checkout, using the same account:
 
 ```bash
@@ -51,6 +62,8 @@ not a malicious rewrite of both content and checksums.
 
 ## Storage and retention
 
+- On OCI: `/mnt/projects/ops-board-arm64-state/backups/kuma-online/`.
+  The separate `kuma-incoming/` transfer copy is not rotated by this command.
 - Parent: `--backup-root`, then `OPS_BOARD_BACKUP_ROOT` from the process or
   root `.env`, then `~/ops-board-backups`. It must be an absolute, operator-owned
   directory outside the checkout, without symlinks or group/other write access.

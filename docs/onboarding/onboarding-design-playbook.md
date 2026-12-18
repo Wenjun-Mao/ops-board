@@ -8,7 +8,7 @@ This is not an ADR. Use it for repeatable product and docs practice. If a future
 
 Write the workflow as if a colleague is following it from a different machine and a different repository.
 
-- Assume the project does not run on `hp-15`.
+- Assume the project does not run on `oci-arm`.
 - Assume imports from this repo do not work unless a package or explicit path dependency makes them work.
 - Assume `localhost` means the reader's current machine, not Ops Board.
 - State which commands run on the project host, the Ops Board host, or a local playground.
@@ -57,10 +57,10 @@ Use package telemetry as the next tier for traces, logs, and job execution evide
 
 A preflight should answer, "Can this environment even work?" before the reader installs packages or edits code.
 
-For current HP-15 onboarding, the project runtime host should pass:
+For current OCI telemetry onboarding, the project runtime should pass:
 
 ```bash
-curl -fsS --max-time 20 http://hp-15:13133/
+curl -fsS --max-time 20 http://oci-arm:13133/
 ```
 
 This proves the project host can reach the collector health endpoint. It does not prove telemetry export. The later success test must still run one request or job and confirm SigNoz sees the expected service.
@@ -155,7 +155,7 @@ If removal takes more than a short checklist, the package has leaked too much su
 Before treating onboarding docs as ready, check:
 
 - The first page says who it is for.
-- The endpoint examples distinguish `hp-15`, `localhost`, and playground-local usage.
+- The endpoint examples distinguish `oci-arm`, `localhost`, and playground-local usage.
 - Every command says where to run it when location matters.
 - Project-owner steps and maintainer/admin steps are visually distinct.
 - Required fields include defaults, usage, examples, and discovery instructions.

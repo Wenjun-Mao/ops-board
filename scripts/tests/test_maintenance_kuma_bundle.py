@@ -57,6 +57,17 @@ class BundleTests(unittest.TestCase):
             name = f"kuma-202611{day:02d}T000000Z-001122334455"
             return B.publish(work, name, report(), "a" * 40)
 
+    def test_known_source_ids_only_under_the_same_release_digest(self):
+        self.assertEqual(B.validate(self.create())["image"], B.IMAGE)
+        with B.staging(self.folder) as work:
+            payload(work)
+            target = B.publish(work, "kuma-20261102T000000Z-001122334455", report(), "b" * 40, image=B.ARM_IMAGE)
+        self.assertEqual(B.validate(target)["image"], B.ARM_IMAGE)
+        self.assertEqual(B.validate(target)["digest"], B.DIGEST)
+        with self.assertRaises(MaintenanceError), B.staging(self.folder) as work:
+            payload(work)
+            B.publish(work, "kuma-20261103T000000Z-001122334455", report(), "b" * 40, image="sha256:" + "1" * 64)
+
     def test_private_published_bundle_and_no_leaked_partial(self):
         saved = self.create()
         self.assertEqual(B.validate(saved)["verification"], report())
@@ -171,6 +182,7 @@ class BundleTests(unittest.TestCase):
             path.chmod(0o600)
         (self.repo / "secrets/plane_secret_key").write_bytes(b"other-stack")
         (self.repo / ".env").write_text("PLANE_SECRET=other-stack\nUPTIME_KUMA_ADMIN_USERNAME=sample\n")
+        (self.repo / ".env").chmod(0o600)
         archive = self.root / "sample.tar"
         with patch.dict(os.environ, {}, clear=True):
             B.capture_config(self.repo, archive)
@@ -179,7 +191,8 @@ class BundleTests(unittest.TestCase):
             self.assertNotIn(b"other-stack", data.extractfile(B.ENV).read())
             self.assertIn(b"UPTIME_KUMA_ADMIN_USERNAME=sample", data.extractfile(B.ENV).read())
         (self.repo / B.OWNER).write_bytes(b"private")
-        with self.assertRaises(MaintenanceError):
+        (self.repo / B.OWNER).chmod(0o600)
+        with self.assertRaisesRegex(MaintenanceError, "Missing Telegram pairing"):
             B.capture_config(self.repo, self.root / "bad.tar")
 
     def test_no_optional_file_symlink_password_override_or_duplicate_env_key(self):
@@ -194,6 +207,7 @@ class BundleTests(unittest.TestCase):
                         "UPTIME_KUMA_PORT=3001\nUPTIME_KUMA_ADMIN_USERNAME='two\nlines'",
                         "UPTIME_KUMA_ADMIN_USERNAME=a\nUPTIME_KUMA_ADMIN_USERNAME=b"):
             (self.repo / ".env").write_text(invalid + "\n")
+            (self.repo / ".env").chmod(0o600)
             with self.subTest(key=invalid), self.assertRaises(MaintenanceError):
                 B.capture_config(self.repo, self.root / "output.tar")
         (self.repo / ".env").write_text("UPTIME_KUMA_ADMIN_USERNAME=demo\n")

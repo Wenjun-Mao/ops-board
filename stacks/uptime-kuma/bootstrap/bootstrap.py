@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 from threading import Event
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 import socketio
@@ -46,6 +46,7 @@ class Settings(BaseSettings):
 
     repo_root: Path = Field(default_factory=find_repo_root)
     public_url: str = "http://localhost:3001"
+    network: Literal["host", "frontends"] = "host"
     admin_username: str = "ops-board-demo"
     admin_password: SecretStr | None = None
     admin_password_file: Path = Path("secrets/uptime_kuma_admin_password")
@@ -108,6 +109,7 @@ class MonitorDefinition(BaseModel):
     name: str
     type: str = "http"
     url: str
+    frontend_url: str | None = None
     accepted_statuscodes: list[str] = Field(default_factory=lambda: ["200-299"])
     optional: bool = False
 
@@ -149,11 +151,18 @@ class BootstrapConfig(BaseModel):
         return self
 
 
-def load_bootstrap_config(path: Path) -> BootstrapConfig:
+def load_bootstrap_config(path: Path, *, network: str = "host") -> BootstrapConfig:
     with path.open("r", encoding="utf-8") as file:
         raw_config = yaml.safe_load(file)
 
-    return BootstrapConfig.model_validate(raw_config)
+    config = BootstrapConfig.model_validate(raw_config)
+    if network == "frontends":
+        config.monitors = [monitor for monitor in config.monitors if not monitor.optional]
+        for monitor in config.monitors:
+            if not monitor.frontend_url:
+                raise ValueError(f"Missing frontend URL for {monitor.name}")
+            monitor.url = monitor.frontend_url
+    return config
 
 
 def build_monitor_payload(definition: MonitorDefinition) -> dict[str, Any]:
@@ -424,7 +433,9 @@ class KumaClient:
 
 
 def bootstrap(settings: Settings, skip_optional: bool = False) -> None:
-    config = load_bootstrap_config(settings.resolved_config_path())
+    config = load_bootstrap_config(settings.resolved_config_path(), network=settings.network)
+    if settings.network == "frontends" and not settings.admin_username:
+        raise RuntimeError("Restore the original Kuma account before running ARM bootstrap.")
     password = settings.read_admin_password()
     monitors_to_consider = [
         monitor for monitor in config.monitors if not (skip_optional and monitor.optional)
@@ -434,6 +445,8 @@ def bootstrap(settings: Settings, skip_optional: bool = False) -> None:
     try:
         client.connect()
         if client.need_setup():
+            if settings.network == "frontends":
+                raise RuntimeError("Refusing first-run Kuma setup on a restore-only target.")
             client.setup(settings.admin_username, password)
             print(f"Created Uptime Kuma admin user: {settings.admin_username}")
         else:
@@ -441,6 +454,10 @@ def bootstrap(settings: Settings, skip_optional: bool = False) -> None:
 
         client.login(settings.admin_username, password)
         existing_by_name = _monitor_list_by_name(client.get_monitor_list())
+        if settings.network == "frontends" and any(
+            existing_by_name.get(m.name, {}).get("url") != m.url for m in monitors_to_consider
+        ):
+            raise RuntimeError("Verify the five restored core monitor URLs before reconciliation.")
         missing = missing_monitors(monitors_to_consider, existing_by_name)
 
         for monitor in missing:

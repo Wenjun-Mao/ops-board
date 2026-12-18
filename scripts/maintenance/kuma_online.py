@@ -11,6 +11,8 @@ import sys
 import tempfile
 
 from archives import sha256
+import arm_contract
+from arm_host import check_space, local_engine
 from common import MaintenanceError, docker_json, env_value, lock, outside_repo, run
 from deployment import Deployment
 import kuma_bundle as bundle
@@ -37,7 +39,10 @@ def live_identity(deployment):
             and state.get("Health", {}).get("Status") == "healthy"
             and all(env.get(k) == service.get("environment", {}).get(k) == v for k, v in db_settings.items()),
             "Kuma must be healthy with embedded MariaDB enabled in Compose and live")
-    require(c["Image"] == bundle.IMAGE and service["image"] == "louislam/uptime-kuma:2.5.5"
+    arm = getattr(deployment, "arm64", False)
+    image = bundle.ARM_IMAGE if arm else bundle.IMAGE
+    reference = bundle.DIGEST if arm else "louislam/uptime-kuma:2.5.5"
+    require(c["Image"] == image and service["image"] == reference
             and docker_json("image", "inspect", service["image"])[0]["Id"] == c["Image"]
             and len(mounts) == 1 and mounts[0]["Type"] == "volume"
             and mounts[0]["Destination"] == "/app/data" and mounts[0]["Name"] == "uptime-kuma-data",
@@ -63,7 +68,7 @@ def data_export(identity, paths, output, timeout):
          "-cf", "-", "--", *paths], output=output, timeout=timeout)
 
 
-def capacity(db, paths, base):
+def capacity(db, paths, base, *, mount=None):
     storage = int(db.query("SELECT SUM(data_length+index_length) FROM information_schema.tables "
                            "WHERE table_schema=DATABASE()")[0])
     sizes = run(["docker", "exec", "--workdir", "/app/data", db.identity, "du", "-sb", *paths],
@@ -71,8 +76,11 @@ def capacity(db, paths, base):
     files = sum(int(line.split("\t", 1)[0]) for line in sizes.splitlines())
     require(0 < storage <= 128 * MIB, "Database size exceeds the tested tmpfs restore budget")
     parent = next(item for item in (base, *base.parents) if item.exists())
-    require(shutil.disk_usage(parent).free >= 512 * MIB + 6 * storage + 3 * files,
-            "Insufficient backup destination space")
+    peak = 512 * MIB + 6 * storage + 3 * files
+    if mount:
+        check_space(mount, [base], peak)
+    else:
+        require(shutil.disk_usage(parent).free >= peak, "Insufficient backup destination space")
 
 
 def compare_files(root, work, identity, paths, timeout):
@@ -108,7 +116,8 @@ def create(root, base, keep, timeout, *, preview=False):
     identity = live_identity(deployment)
     db = Database(identity[0], timeout)
     paths = data_paths(db.identity, timeout)
-    capacity(db, paths, folder)
+    mount = Path(deployment.arm_settings["OPS_BOARD_DATA_MOUNT"]) if getattr(deployment, "arm64", False) else None
+    capacity(db, paths, folder, mount=mount)
     if preview:
         db.check_contract()
         bundle.kuma_env(root)
@@ -130,7 +139,7 @@ def create(root, base, keep, timeout, *, preview=False):
         consistent(before, after, report)
         require(live_identity(deployment) == identity, "Live Kuma changed during verification")
         require(bundle.artifacts(work) == sealed, "Backup changed during restore verification")
-        final = bundle.publish(work, name, report, revision)
+        final = bundle.publish(work, name, report, revision, image=deployment.containers[0]["Image"])
     print(f"Verified online backup: {final}", flush=True)
     describe(report)
     retired = bundle.retire(folder, final, keep)
@@ -149,6 +158,10 @@ def recheck(root, base, backup, timeout):
         require(candidates, "No online backups found")
         saved = candidates[0]
     original = bundle.validate(saved)
+    settings = arm_contract.settings(root)
+    if settings:
+        budget = 512 * MIB + sum(f["bytes"] for f in original["files"].values())
+        check_space(Path(settings["OPS_BOARD_DATA_MOUNT"]), [saved], budget)
     preflight()
     bundle.verify_files(saved)
     with verifier(folder, timeout) as test:
@@ -180,6 +193,10 @@ def main(argv=None):
     base = args.backup_root or env_value(ROOT, "OPS_BOARD_BACKUP_ROOT", str(Path.home() / "ops-board-backups"))
     default_lock = str(Path.home() / ".local/state/ops-board/maintenance.lock")
     location = outside_repo(env_value(ROOT, "OPS_BOARD_MAINTENANCE_LOCK", default_lock), ROOT)
+    settings = arm_contract.settings(ROOT)
+    if settings:
+        check_space(Path(settings["OPS_BOARD_DATA_MOUNT"]),
+                    [ROOT, Path(base), location, Path(local_engine()["DockerRootDir"])], 512 * MIB)
     with lock(location):
         if args.operation == "verify":
             recheck(ROOT, base, args.backup, args.timeout_sec)

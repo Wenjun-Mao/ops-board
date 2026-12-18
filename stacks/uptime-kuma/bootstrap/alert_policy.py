@@ -11,9 +11,9 @@ import yaml
 
 from bootstrap import _project_monitors_by_id, project_monitor_needs_update
 from pair_telegram import DEST
+from telegram_provider import PREFIX, provider
 
 OWNER = Path("secrets/kuma_telegram_owner.json")
-PREFIX = "Ops Board Telegram "
 POLICY = Path(__file__).with_name("alerts.yaml")
 
 
@@ -70,22 +70,6 @@ def pairing(root):
             and type(data["chat_id"]) is int and 0 < data["chat_id"] < 2**52,
             "Invalid private Telegram pairing.")
     return data
-
-
-def provider(name, credentials, monitor_id, alias):
-    match = f"monitorJSON.id == {monitor_id} and heartbeatJSON.status == "
-    template = (
-        "{% if " + match + "0 %}Ops Board DOWN: " + alias + ". Check Ops Board."
-        "{% elsif " + match + "1 %}Ops Board RECOVERED: " + alias + "."
-        "{% else %}Ops Board: review dashboard.{% endif %}"
-    )
-    return {
-        "name": name, "type": "telegram", "isDefault": False, "applyExisting": False,
-        "telegramServerUrl": "https://api.telegram.org",
-        "telegramBotToken": credentials["bot_token"], "telegramChatID": credentials["chat_id"],
-        "telegramUseTemplate": True, "telegramTemplate": template, "telegramTemplateParseMode": "plain",
-        "telegramSendSilently": False, "telegramProtectContent": True,
-    }
 
 
 def read_owner(root):

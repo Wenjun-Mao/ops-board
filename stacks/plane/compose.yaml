@@ -228,7 +228,8 @@ services:
   proxy:
     image: makeplane/plane-proxy:${APP_RELEASE:-v1.4.2}
     deploy:
-      replicas: 1
+      # In ARM checkouts only the private overlay enables the proxy.
+      replicas: ${OPS_BOARD_PROXY_REPLICAS:-1}
       restart_policy:
         condition: any
     environment:

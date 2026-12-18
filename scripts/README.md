@@ -1,8 +1,16 @@
 # Scripts
 
-These scripts are repo-level helpers for local operations. Run them from any working directory; each script resolves the repo root from its own path.
+These scripts are repo-level helpers for local operations. Run the examples from the repository root.
 
-Linux is the default operator path. The old `*.ps1` scripts remain for compatibility during the transition, but use the `*.sh` scripts for normal deployment and HP-15 validation.
+**Live: OCI, `/mnt/projects/ops-board`.** Use the [running-service checks](maintenance/arm64.md#check-the-running-oci-services),
+root status/verify, [Kuma backup](maintenance/kuma-online.md) and alert
+preview. The [Kuma transfer](../docs/monitoring/maintenance-receipts/2026-12-18-kuma-cutover.md)
+is complete. HP-15 is paused for rollback. Use only passive status or verify
+there; Day-1 smoke and bootstrap can reactivate its monitors.
+
+Linux `*.sh` scripts are the default. Generic setup, update, cold backups
+and standalone Compose examples below are for **other AMD64 installations**,
+not OCI or the HP-15 fallback. Never omit the ARM overlay on OCI.
 
 Maintenance scripts default to `--context root`: `--stack plane`, for example,
 selects Plane services in the existing `ops-board` project, not another Compose
@@ -10,7 +18,7 @@ project. Intentionally standalone installations require `--context standalone`.
 See [maintenance and recovery](maintenance/README.md) for identity guards, scoped
 runtime backups, fresh isolated restores, and remaining live acceptance gates.
 
-Use the Tailscale/MagicDNS hostname in `.env` for browser-facing URLs. On `HP-15`, that means URLs such as `http://hp-15:3000` and `http://hp-15:8080`. Use `localhost` only from a shell or browser running directly on the deployment host.
+Use the [Tailscale addresses](../access/tailscale.md) for browser access.
 
 ## init-local-config.sh
 
@@ -25,16 +33,16 @@ Creates local runtime config that must not be committed:
 - `secrets/uptime_kuma_admin_password`
 - `stacks/plane/plane.env`
 
-Use it after cloning the repo, before starting a stack for the first time:
+On a fresh AMD64 host, replace `my-host` with its MagicDNS name:
 
 ```bash
-./scripts/init-local-config.sh --host hp-15
+./scripts/init-local-config.sh --host my-host
 ```
 
 Use `--force` only when you intentionally want to overwrite `.env` from `.env.example` and rotate local stack secrets:
 
 ```bash
-./scripts/init-local-config.sh --host hp-15 --force
+./scripts/init-local-config.sh --host my-host --force
 ```
 
 Rotating `secrets/signoz_jwt_secret` can invalidate existing SigNoz tokens or sessions. Rotating Plane secrets with `--force` recreates `stacks/plane/plane.env`; recreate affected containers after rotation.
@@ -53,7 +61,7 @@ uv sync --locked --project stacks/uptime-kuma/bootstrap
 For an intentional dependency change, update the lock with `uv lock --project stacks/uptime-kuma/bootstrap`,
 review its diff, run the bootstrap tests and commit the manifest and lock together.
 
-Bootstraps Uptime Kuma after the container is running:
+For a new AMD64 instance, the bootstrap runs after the container is running:
 
 - creates the first local admin user when setup is needed
 - logs in through Uptime Kuma's Socket.IO app contract
@@ -70,11 +78,14 @@ The script reads the username from `.env` and the password from `secrets/uptime_
 
 Project monitors live under `project_monitors` in the registry. They stay in the private Uptime Kuma dashboard and are intentionally excluded from the core `ops-board` status page and Homepage widget. Re-running bootstrap updates registry-owned project monitors but never deletes removed entries or adopts manually created monitors.
 
-If Uptime Kuma is already initialized from a manual setup, the bootstrap cannot create a new first admin user. Set `UPTIME_KUMA_ADMIN_USERNAME` and `UPTIME_KUMA_ADMIN_PASSWORD_FILE` to match the existing local admin account, or reset the Uptime Kuma volume before using the first-run bootstrap path.
+For an existing installation, keep the configured account and volume. On OCI,
+use this only after a [verified backup](maintenance/kuma-online.md) for reviewed
+[registry changes](../stacks/uptime-kuma/docs/monitors.md), never for first-run
+setup. The restored account, internal platform targets and alert binding are in place.
 
 ## kuma-alerts.sh
 
-Run on HP-15, after [pairing and reviewing the opt-in](../stacks/uptime-kuma/README.md#telegram-alerts-maintainer-only).
+Run on OCI. The existing bot is paired. See [the alert opt-in](../stacks/uptime-kuma/README.md#telegram-alerts-maintainer-only).
 This is independent of first-run bootstrap. It contacts only local Kuma.
 
 ```bash
@@ -89,7 +100,10 @@ to undo the binding. Never pass a token or chat ID as an argument.
 
 ## smoke-day1.sh
 
-Runs the repeatable Day-1 acceptance smoke after the board is running:
+On OCI, run `./scripts/smoke-day1.sh` without flags. It checks ARM inputs,
+storage and passive stack readiness. It does not run the following steps.
+
+On a separate AMD64 installation only (not HP-15), the Day-1 smoke:
 
 - validates the root Compose config
 - re-runs the idempotent Uptime Kuma bootstrap
@@ -173,7 +187,7 @@ Update a specific stack:
 
 ## backup-kuma.sh
 
-On HP-15, from the repository root:
+On OCI, from `/mnt/projects/ops-board`:
 
 ```bash
 ./scripts/backup-kuma.sh             # preflight only
@@ -184,6 +198,15 @@ On HP-15, from the repository root:
 See [online Kuma backups](maintenance/kuma-online.md) for recovery limits,
 private storage, retention and interrupted-run cleanup. These are on-demand
 commands. They never stop live Kuma or send test alerts.
+
+## restore-kuma.sh
+
+**Already completed. Do not repeat on OCI.** For the one-time move only:
+from the prepared
+checkout, `./scripts/restore-kuma.sh preview` checks the empty destination.
+Follow the [guarded restore runbook](maintenance/kuma-restore.md) for the
+synthetic test and the separately approved verification and staging steps.
+It never resumes monitors, starts the production service or overwrites a volume.
 
 ## Other Backup Tools
 
@@ -268,7 +291,7 @@ Stop Ops Board while preserving volumes:
 docker compose --env-file .env -f compose.yaml down
 ```
 
-Do not add `-v` on HP-15. For disposable environments use the
+Do not add `-v` on a live or fallback deployment. For disposable environments use the
 [project-scoped cleanup procedure](maintenance/README.md) instead.
 
 ## PowerShell Compatibility
@@ -283,4 +306,4 @@ The transition PowerShell scripts mirror the older Windows workflow:
 .\scripts\update-stack.ps1
 ```
 
-This compatibility path is local-only and does not support the Linux `--host` URL rewrite. Prefer the Linux scripts for new operator docs, examples, HP-15 validation, and deployment runs.
+This compatibility path is local-only and does not support the Linux `--host` URL rewrite. Prefer the Linux scripts for new operator docs, examples, validation and deployment runs.

@@ -26,9 +26,10 @@ def message(chat_id=42, **props):
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
+    tmp_path.chmod(0o700)
     subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
     folder = tmp_path / "secrets"
-    folder.mkdir()
+    folder.mkdir(mode=0o700)
     (folder / ".gitignore").write_text("*\n")
     monkeypatch.setattr(pairing.getpass, "getpass", lambda prompt: TOKEN)
     monkeypatch.setattr(pairing.secrets, "token_hex", lambda _: CODE)

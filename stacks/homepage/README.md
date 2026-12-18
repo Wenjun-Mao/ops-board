@@ -4,10 +4,17 @@ Private service directory for Ops Board.
 
 ## Quick Start
 
-From the repo root:
+**Live:** [Homepage](http://oci-arm:3002) over Tailscale. Grafana uses
+3000. On OCI, the ARM configuration renders a runtime copy without the
+playground, permits Kuma's internal `http://homepage:3000` and uses
+`http://signoz:8080` for the internal ping. Follow the
+[ARM checks](../../scripts/maintenance/arm64.md#check-the-running-oci-services).
+
+The setup and stop commands below are for **separate AMD64 installations**
+only. Replace `my-host` with that host's MagicDNS name. From the repo root:
 
 ```bash
-./scripts/init-local-config.sh --host hp-15
+./scripts/init-local-config.sh --host my-host
 docker compose --env-file .env -f compose.yaml up -d --no-deps homepage
 ```
 
@@ -34,7 +41,7 @@ the existing private tailnet dashboard without another login. Keep
 `HOMEPAGE_ALLOWED_HOSTS` restricted to the deployment's actual names. This is not
 a public unauthenticated deployment recommendation.
 
-Homepage v2 enforces the request-address allowlist. The existing Kuma monitor
+Homepage v2 enforces the request-address allowlist. The generic AMD64 Kuma monitor
 uses `http://host.docker.internal:3000`; retain that exact address in
 `HOMEPAGE_ALLOWED_HOSTS` alongside localhost, loopback and the actual public host
 entries. Browser access through the tailnet name alone does not prove this monitor
@@ -59,8 +66,8 @@ With a custom SigNoz published port, explicitly update `SIGNOZ_INTERNAL_URL` to
 that port. Existing `.env` files can omit this key to use the default; no monitor,
 DNS, network membership, endpoint or authentication policy changes are required.
 
-HP-15 uses the root `ops-board` project. A stack-local Compose file is only for an
-intentionally separate deployment; do not use it to update the existing HP-15
+OCI and HP-15 use the root `ops-board` project. A stack-local Compose file is only for an
+intentionally separate deployment; do not use it to update the live or fallback
 container. See [maintenance and recovery](../../scripts/maintenance/README.md).
 
 ## Uptime Kuma Widget
@@ -71,7 +78,7 @@ The Uptime Kuma widget reads from the status page slug in `.env`:
 UPTIME_KUMA_STATUS_SLUG=ops-board
 ```
 
-Run `./scripts/bootstrap-uptime-kuma.sh` before expecting the widget to show useful data. The bootstrap creates or updates the `ops-board` status page.
+On OCI, the [status page](http://oci-arm:3001/status/ops-board) was restored with Kuma. Do not reinitialize it to troubleshoot widget access.
 
 That widget represents Ops Board infrastructure only. Git-managed project monitors remain visible in the private Uptime Kuma dashboard and do not change Homepage's platform-health signal.
 

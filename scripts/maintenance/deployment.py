@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 
+import arm_contract
 from common import MaintenanceError, docker_json, run
 from overlays import assert_inputs, input_records, overlay_paths, validate_contract
 from overlay_sources import validate_source
@@ -28,6 +29,9 @@ def job_completed(state):
 
 
 class Deployment:
+    # Historical checkpoints reconstruct this object from recorded fields.
+    arm64 = False
+
     def __init__(self, root, stack="ops-board", context="root", overlays=()):
         self.root = Path(root).resolve()
         if stack != "ops-board" and stack not in GROUPS:
@@ -35,6 +39,10 @@ class Deployment:
         if context not in {"root", "standalone"} or (context == "standalone" and stack == "ops-board"):
             raise MaintenanceError("Standalone context requires a named stack")
         self.stack, self.context = stack, context
+        self.arm_settings = arm_contract.settings(self.root)
+        self.arm64 = self.arm_settings is not None
+        if self.arm64 and (context != "root" or overlays):
+            raise MaintenanceError("ARM requires the root deployment without historical migration overlays")
         self.overlays = overlay_paths(self.root, stack, context, overlays)
         self.project = "ops-board" if context == "root" else stack
         self.services = [s for group in GROUPS.values() for s in group] if stack == "ops-board" else GROUPS[stack]
@@ -52,14 +60,21 @@ class Deployment:
                     self.compose += ["--env-file", str(env)]
         file = self.root / ("compose.yaml" if context == "root" else f"stacks/{stack}/compose.yaml")
         self.compose += ["-f", str(file)]
+        if self.arm64:
+            self.compose += ["-f", str(self.root / "compose.arm64.yaml")]
         self.base_compose = self.compose.copy()
         self.compose_inputs = [file, *self.overlays]
+        if self.arm64:
+            self.compose_inputs.append(self.root / "compose.arm64.yaml")
         for overlay in self.overlays:
             self.compose += ["-f", str(overlay)]
 
     def resolve_config(self):
         if not self.overlays:
-            return docker_json(*self.compose[1:], "--profile", "*", "config", "--format", "json")
+            config = docker_json(*self.compose[1:], "--profile", "*", "config", "--format", "json")
+            if self.arm64:
+                arm_contract.check_config(self.root, config, self.arm_settings)
+            return config
         records = input_records(self)
         for overlay in self.overlays:
             validate_source(overlay, self.services)
@@ -102,6 +117,8 @@ class Deployment:
                 expected = self.root if self.context == "root" else self.root / "stacks" / self.stack
                 if not workdir or Path(workdir).resolve() != expected:
                     raise MaintenanceError("Container belongs to a different checkout/deployment context")
+                if self.arm64:
+                    arm_contract.check_container(container, self.arm_settings)
                 selected.append(container)
         present = {c["Config"]["Labels"]["com.docker.compose.service"] for c in selected}
         if require_all and set(self.services) - JOBS - present:
@@ -122,7 +139,9 @@ class Deployment:
                     key = mount.get("source")
                     definition = self.config.get("volumes", {}).get(key, {})
                     name = definition.get("name")
-                    if not key or not name or definition.get("external"):
+                    # An ARM restore must provision the same labelled volume in advance.
+                    restored = self.arm64 and service == "uptime-kuma" and key == name == arm_contract.KUMA_VOLUME
+                    if not key or not name or (definition.get("external") and not restored):
                         raise MaintenanceError("Anonymous/external volume requires a separate recovery design")
                     self.volumes[key] = name
         if len(set(self.volumes.values())) != len(self.volumes):

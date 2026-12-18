@@ -64,6 +64,37 @@ class FakeKumaClient:
         self.status_page_monitor_ids = monitor_ids
 
 
+def test_frontend_registry_excludes_playground_and_preserves_project_checks() -> None:
+    path = Path(__file__).resolve().parents[1] / "monitors.yaml"
+    host = load_bootstrap_config(path)
+    front = load_bootstrap_config(path, network="frontends")
+    assert [m.url for m in front.monitors] == [
+        "http://homepage:3000", "http://uptime-kuma:3001", "http://signoz:8080/api/v1/health",
+        "http://otel-collector:13133/", "http://proxy:80",
+    ]
+    assert host.monitors[0].url == "http://host.docker.internal:3000"
+    assert len(host.monitors) == 6
+    assert host.project_monitors == front.project_monitors
+    assert all("frontend_url" not in build_monitor_payload(m) for m in front.monitors)
+
+
+def test_frontend_restore_never_seeds_an_empty_or_stale_instance(monkeypatch, tmp_path) -> None:
+    path = Path(__file__).resolve().parents[1] / "monitors.yaml"
+    client = FakeKumaClient()
+    monkeypatch.setattr(bootstrap_module, "KumaClient", lambda *_: client)
+    settings = Settings(repo_root=tmp_path, admin_username="", network="frontends",
+                        bootstrap_config=path, admin_password="fixture")
+    with pytest.raises(RuntimeError, match="Restore"):
+        bootstrap_module.bootstrap(settings)
+    settings.admin_username = "restored"
+    with pytest.raises(RuntimeError, match="restored core monitor"):
+        bootstrap_module.bootstrap(settings)
+    monkeypatch.setattr(client, "need_setup", lambda: True)
+    with pytest.raises(RuntimeError, match="first-run"):
+        bootstrap_module.bootstrap(settings)
+    assert not client.added and not client.edited and client.status_page_monitor_ids is None
+
+
 def test_monitor_payload_matches_uptime_kuma_defaults() -> None:
     definition = MonitorDefinition(
         name="Homepage",

@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<clickhouse>
+    <!-- New ARM deployment only. Daily partitions allow whole expired parts
+         to be dropped. These system tables are not customer telemetry. -->
+    <logger>
+        <size replace="replace">10M</size>
+        <count replace="replace">3</count>
+    </logger>
+    <query_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </query_log>
+    <trace_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </trace_log>
+    <query_thread_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </query_thread_log>
+    <query_views_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </query_views_log>
+    <part_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </part_log>
+    <metric_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </metric_log>
+    <asynchronous_metric_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </asynchronous_metric_log>
+    <crash_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </crash_log>
+    <processors_profile_log>
+        <partition_by replace="replace">event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </processors_profile_log>
+    <!-- This table has finish_date instead of event_date and a custom engine. -->
+    <opentelemetry_span_log>
+        <engine replace="replace">
+            ENGINE = MergeTree PARTITION BY finish_date
+            ORDER BY (finish_date, finish_time_us, trace_id)
+            TTL finish_date + INTERVAL 7 DAY DELETE
+        </engine>
+    </opentelemetry_span_log>
+</clickhouse>

@@ -8,4 +8,4 @@ Use the canonical Ops Board onboarding docs instead:
 - [Onboarding contract](../../../docs/onboarding/onboarding-contract.md)
 - [Codex guide](../../../docs/onboarding/codex-guide.md)
 
-Those docs describe the current Linux-first, Tailscale-first onboarding contract and the `hp-15` deployment path.
+Those docs describe the current Linux-first, Tailscale-first onboarding contract and the `oci-arm` deployment path.

@@ -13,14 +13,9 @@ The playground uses `examples/onboarding/config/ops-board.example.yaml` instead 
 
 ## Prerequisites
 
-From the repo root:
-
-```bash
-./scripts/init-local-config.sh --host hp-15
-docker compose --env-file .env -f compose.yaml up -d
-```
-
-Verify the collector is reachable from the Ops Board host or playground-local machine:
+Use a **separate AMD64 playground host**, not OCI or the paused HP-15
+deployment. Start with an initialized local board. See [First-Run Accounts](../../docs/monitoring/first-run-accounts.md)
+for a fresh installation. From the playground host, verify its collector:
 
 ```bash
 curl --fail --show-error --silent --max-time 20 http://localhost:13133/
@@ -28,10 +23,10 @@ curl --fail --show-error --silent --max-time 20 http://localhost:13133/
 
 Expected: HTTP `200`.
 
-For a real project running on another tailnet machine, run the equivalent preflight from that project host before changing code:
+For a real project sending telemetry to OCI, run the equivalent preflight from that project host before changing code:
 
 ```bash
-curl --fail --show-error --silent --max-time 20 http://hp-15:13133/
+curl --fail --show-error --silent --max-time 20 http://oci-arm:13133/
 ```
 
 ## Local Python Test Run
@@ -80,21 +75,17 @@ Expected:
 
 ## Tailscale Notes
 
-The localhost values in this playground describe the local demo runtime. Real projects should follow `docs/onboarding/human-guide.md` and set the normal HP-15 OTLP endpoint:
+The localhost values in this playground describe the local demo runtime. Real projects should follow `docs/onboarding/human-guide.md` and set the OCI OTLP endpoint:
 
 ```dotenv
-OPS_BOARD_OTLP_ENDPOINT=http://hp-15:4318
+OPS_BOARD_OTLP_ENDPOINT=http://oci-arm:4318
 ```
 
 ## Verify In SigNoz
 
-After calling the API and running the job, open SigNoz:
-
-```text
-http://hp-15:8080
-```
-
-Use `localhost:8080` only from a browser running directly on the Ops Board host.
+After calling the API and running the job, open `http://localhost:8080`
+on the local playground host. The live [OCI SigNoz](http://oci-arm:8080)
+does not receive this local demo by default.
 
 Look for these service names:
 
@@ -110,12 +101,6 @@ Useful first checks:
 - Traces include spans named `dummy-job.run` and `dummy-job.process-record`.
 - Logs are present if OTLP log export is accepted by the collector.
 
-If the project runs on another tailnet machine, follow `docs/onboarding/human-guide.md` and set:
-
-```dotenv
-OPS_BOARD_OTLP_ENDPOINT=http://hp-15:4318
-```
-
 ## Full Verification Checklist
 
 Run:
@@ -124,7 +109,6 @@ Run:
 uv run --project examples/onboarding pytest examples/onboarding/tests examples/onboarding/dummy-job/tests examples/onboarding/dummy-api/tests -v
 docker compose -f examples/onboarding/compose.yaml config --quiet
 docker compose -f examples/onboarding/compose.yaml build
-docker compose --env-file .env -f compose.yaml up -d
 docker compose -f examples/onboarding/compose.yaml up -d dummy-api
 curl --fail --show-error --silent --max-time 20 http://localhost:18080/health
 curl --fail --show-error --silent --max-time 20 http://localhost:18080/work/demo

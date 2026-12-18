@@ -1,9 +1,11 @@
 """Passive readiness checks, deliberately separate from bootstrap and migrations."""
 
+import socket
 from urllib.error import URLError
 from urllib.request import urlopen
 
 from common import MaintenanceError, run, wait_containers
+from arm_storage import check_diagnostics
 from deployment import JOBS, job_completed
 
 
@@ -15,6 +17,30 @@ PROBES = {
 }
 HTTP = {"homepage": (3000, "/"), "uptime-kuma": (3001, "/"),
         "signoz": (8080, "/api/v1/health"), "otel-collector": (13133, "/"), "proxy": (80, "/")}
+
+
+def check_arm(deployment, timeout):
+    by_name = {c["Config"]["Labels"]["com.docker.compose.service"]: c for c in deployment.containers}
+    if (set(deployment.services) & JOBS) - by_name.keys():
+        raise MaintenanceError("ARM initialization job evidence is missing")
+    ip = deployment.arm_settings["OPS_BOARD_TAILNET_IP"]
+    if "clickhouse" in by_name:
+        check_diagnostics(by_name["clickhouse"]["Id"])
+    if "otel-collector" in by_name:
+        try:
+            for port in (4317, 4318):
+                with socket.create_connection((ip, port), timeout=min(timeout, 5)):
+                    pass
+        except OSError as error:
+            raise MaintenanceError("OTLP not listening. Complete SigNoz first-admin setup and check OpAMP; "
+                                   "HTTP health alone does not imply ingestion.") from error
+    if "proxy" in by_name:
+        try:
+            with urlopen(f"http://{ip}:8082/api/instances/", timeout=min(timeout, 20)) as response:
+                if response.status != 200 or response.headers.get_content_type() != "application/json":
+                    raise MaintenanceError("Unexpected Plane API response")
+        except (OSError, URLError) as error:
+            raise MaintenanceError("Plane API is not ready behind the proxy") from error
 
 
 def verify(deployment, timeout):
@@ -45,5 +71,7 @@ def verify(deployment, timeout):
                         raise MaintenanceError("HTTP health check failed")
             except (OSError, URLError) as error:
                 raise MaintenanceError("HTTP health check failed (no credential or body output)") from error
+    if getattr(deployment, "arm64", False):
+        check_arm(deployment, timeout)
     deployment.summary()
     print("Passive readiness passed. This does not certify data restoration or migration compatibility.")
